@@ -312,7 +312,7 @@ export function createCaseRouter(
         const now = clock.now();
         const row = await tx.screeningCase.findFirst({ where: { AND: [{ id: caseIdParam(req) }, caseVisibility(actor, now)] }, include: caseDetailInclude });
         if (!row) throw AppError.notFound('Case not found.');
-        const definitions = transitionMatrix.filter((item) => item.from === row.state);
+        const definitions = transitionMatrix.filter((item) => item.from === row.state && item.allowedRoles.includes(actor.role));
         const previews = [];
         for (const definition of definitions) {
           const key = definition.key as TransitionKey;
@@ -409,7 +409,11 @@ function previewEvidence(key: TransitionKey, fields: readonly string[], row: { i
   const evidence: Record<string, unknown> = {};
   const values: Record<string, unknown> = { patientId: '11111111-1111-4111-8111-111111111111', originProviderId: row.originProviderId, pathway: 'Preview', screeningType: 'Preview', resultCategory: 'Preview', preliminarySummary: 'Preview', recommendedAction: 'Preview', intakeUrgency: 'ROUTINE', assignedDoctorId: '11111111-1111-4111-8111-111111111111', toProviderId: '11111111-1111-4111-8111-111111111111', referralId: '11111111-1111-4111-8111-111111111111', referralReason: 'Preview', scheduledAt: '2030-01-01T00:00:00.000Z', location: 'Preview', carePlan: 'Preview', followUpAt: '2030-01-02T00:00:00.000Z', documentedReason: 'Preview', externalProviderName: 'Preview', facilityContact: 'Preview', handoverSummary: 'Preview', careCompletionSummary: 'Preview', postTreatmentFindings: 'Preview', surveillancePlan: 'Preview' };
   for (const raw of fields) { const field = raw.split('=')[0].replace('?', ''); if (field === 'closureReason') values[field] = raw.split('=')[1]; else if (field !== 'delayReason') evidence[field] = values[field] ?? 'Preview'; }
-  if (key === 'REVIEW_CASE') evidence.approvedExplanationIds = row.explanations.filter((item) => item.status === 'APPROVED').slice(0, 2).map((item) => item.id);
+  if (key === 'REVIEW_CASE') {
+    const fields = ReviewDraftRequestSchema.safeParse({ resultCategoryCode: row.reviewDraftResultCategoryCode, nextStepCode: row.reviewDraftNextStepCode, urgencyLabel: row.reviewDraftUrgencyLabel, route: row.reviewRoute, ...(row.reviewDraftDoctorNote !== null ? { doctorNote: row.reviewDraftDoctorNote } : {}) });
+    const draftHash = fields.success ? hashExplanationInput(fields.data) : null;
+    evidence.approvedExplanationIds = row.explanations.filter((item) => item.status === 'APPROVED' && item.inputHash === draftHash).slice(0, 2).map((item) => item.id);
+  }
   const parsed = TransitionEvidenceSchemas[key].safeParse(evidence);
   return parsed.success ? parsed.data as Record<string, unknown> : evidence;
 }
