@@ -605,6 +605,34 @@ test('confirmation route can close NOT_CONFIRMED or proceed to referral after co
   }
 });
 
+test('CREATE_REFERRAL_AFTER_CONFIRMATION rejects missing or opposite confirmatory outcomes without writes', async () => {
+  for (const outcome of [undefined, 'NOT_CONFIRMED'] as const) {
+    const item = await makeCase('CONFIRMATION_PENDING', false, null, doctorOrigin);
+    if (outcome) {
+      await prisma.evidence.create({ data: { caseId: item.id, kind: 'CONFIRMATORY_RESULT', recordedBy: doctorOrigin, details: { outcome, note: 'Synthetic confirmatory result' }, createdAt: now } });
+    }
+    const before = await counts(item.id);
+    await assertCode(executeTransition(dependencies, actor(doctorOrigin, 'DOCTOR', originId), item.id,
+      request('CREATE_REFERRAL_AFTER_CONFIRMATION', 'CONFIRMATION_PENDING', { toProviderId: receivingId, referralReason: 'Synthetic referral reason.' })), 'EVIDENCE_MISSING');
+    await assertCounts(item.id, before);
+    assert.equal((await prisma.screeningCase.findUniqueOrThrow({ where: { id: item.id } })).state, 'CONFIRMATION_PENDING');
+  }
+});
+
+test('CLOSE_NOT_CONFIRMED rejects missing or opposite confirmatory outcomes without writes', async () => {
+  for (const outcome of [undefined, 'NEEDS_REFERRAL'] as const) {
+    const item = await makeCase('CONFIRMATION_PENDING', false, null, doctorOrigin);
+    if (outcome) {
+      await prisma.evidence.create({ data: { caseId: item.id, kind: 'CONFIRMATORY_RESULT', recordedBy: doctorOrigin, details: { outcome, note: 'Synthetic confirmatory result' }, createdAt: now } });
+    }
+    const before = await counts(item.id);
+    await assertCode(executeTransition(dependencies, actor(doctorOrigin, 'DOCTOR', originId), item.id,
+      request('CLOSE_NOT_CONFIRMED', 'CONFIRMATION_PENDING', { closureReason: 'NOT_CONFIRMED', documentedReason: 'The result was not confirmed.' })), 'EVIDENCE_MISSING');
+    await assertCounts(item.id, before);
+    assert.equal((await prisma.screeningCase.findUniqueOrThrow({ where: { id: item.id } })).state, 'CONFIRMATION_PENDING');
+  }
+});
+
 test('receiving-provider transition response never contains clinical or origin-only content at any depth', async () => {
   const item = await makeCase('REFERRAL_PENDING', false, 'REFERRAL', doctorOrigin);
   await approvedExplanations(item.id);

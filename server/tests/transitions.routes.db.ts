@@ -253,6 +253,144 @@ describe('T-105b transition HTTP routes', () => {
     await assertError(await api('DOCTOR', 'POST', `/cases/${caseId}/explanations/${ids.en}/approve`, {}), 409, 'CONFLICT');
   });
 
+  test('T-303p confirmatory result endpoint validates scope and records evidence, event, and audit for both outcomes', async () => {
+    for (const outcome of ['NEEDS_REFERRAL', 'NOT_CONFIRMED'] as const) {
+      const item = await makeCase('CONFIRMATION_PENDING');
+      const response = await api('DOCTOR', 'POST', `/cases/${item.id}/confirmatory-results`, { outcome, note: 'Synthetic confirmatory result.' });
+      assert.equal(response.status, 201);
+      const body = await response.json() as { evidence: { id: string; kind: string; details: { outcome: string } }; eventId: string };
+      assert.equal(body.evidence.kind, 'CONFIRMATORY_RESULT');
+      assert.equal(body.evidence.details.outcome, outcome);
+      const evidence = await prisma.evidence.findUniqueOrThrow({ where: { id: body.evidence.id } });
+      assert.deepEqual(evidence.details, { outcome, note: 'Synthetic confirmatory result.' });
+      assert.ok(await prisma.caseEvent.findFirst({ where: { id: body.eventId, caseId: item.id, type: 'CONFIRMATORY_RESULT_RECORDED', payload: { path: ['outcome'], equals: outcome } } }));
+      assert.ok(await prisma.auditLog.findFirst({ where: { actorId: users.DOCTOR.id, action: 'CONFIRMATORY_RESULT_RECORDED', entityType: 'ScreeningCase', entityId: item.id } }));
+    }
+
+    const wrongState = await makeCase('NEW');
+    await assertError(await api('DOCTOR', 'POST', `/cases/${wrongState.id}/confirmatory-results`, { outcome: 'NEEDS_REFERRAL', note: 'Synthetic confirmatory result.' }), 409, 'INVALID_TRANSITION');
+
+    const pending = await makeCase('CONFIRMATION_PENDING');
+    await assertError(await api('COORDINATOR_ORIGIN', 'POST', `/cases/${pending.id}/confirmatory-results`, { outcome: 'NEEDS_REFERRAL', note: 'Synthetic confirmatory result.' }), 403, 'FORBIDDEN');
+    await assertError(await api('DOCTOR_RECEIVING', 'POST', `/cases/${pending.id}/confirmatory-results`, { outcome: 'NEEDS_REFERRAL', note: 'Synthetic confirmatory result.' }), 404, 'NOT_FOUND');
+    await assertError(await api('DOCTOR', 'POST', `/cases/${pending.id}/confirmatory-results`, { outcome: 'NEEDS_REFERRAL', note: 'Short' }), 400, 'VALIDATION_ERROR');
+  });
+
+  test('T-303p both confirmatory outcomes feed their required transitions end to end', async () => {
+    for (const outcome of ['NEEDS_REFERRAL', 'NOT_CONFIRMED'] as const) {
+      const item = await makeCase('NEW', { route: 'CONFIRMATION', assigned: true });
+      const [en, ar] = await approvedExplanations(item.id);
+      await seedReviewedSent(item.id);
+      assert.equal((await transition('DOCTOR', item.id, { transitionKey: 'REVIEW_CASE', expectedState: 'NEW', evidence: { approvedExplanationIds: [en, ar] } })).status, 200);
+      assert.equal((await transition('COORDINATOR_ORIGIN', item.id, { transitionKey: 'REQUEST_CONFIRMATION', expectedState: 'CLINICIAN_REVIEWED', evidence: {} })).status, 200);
+      assert.equal((await api('DOCTOR', 'POST', `/cases/${item.id}/confirmatory-results`, { outcome, note: 'Synthetic confirmatory result.' })).status, 201);
+      const result = outcome === 'NEEDS_REFERRAL'
+        ? await transition('DOCTOR', item.id, { transitionKey: 'CREATE_REFERRAL_AFTER_CONFIRMATION', expectedState: 'CONFIRMATION_PENDING', evidence: { toProviderId: receivingId, referralReason: 'Synthetic referral after confirmation.' } })
+        : await transition('DOCTOR', item.id, { transitionKey: 'CLOSE_NOT_CONFIRMED', expectedState: 'CONFIRMATION_PENDING', evidence: { closureReason: 'NOT_CONFIRMED', documentedReason: 'The result was not confirmed.' } });
+      assert.equal(result.status, 200);
+      if (outcome === 'NEEDS_REFERRAL') assert.equal((await prisma.referral.findFirstOrThrow({ where: { caseId: item.id } })).status, 'PENDING');
+      else assert.equal((await prisma.screeningCase.findUniqueOrThrow({ where: { id: item.id } })).closureReason, 'NOT_CONFIRMED');
+    }
+  });
+
+  test('T-303p staff case detail marks full and referral packet views and excludes clinical fields for coordinator and receiving users', async () => {
+    const item = await makeCase('NEW', { route: 'REFERRAL', assigned: true });
+    const doctorResponse = await api('DOCTOR', 'GET', `/cases/${item.id}`);
+    assert.equal(doctorResponse.status, 200);
+    assert.equal((await doctorResponse.json() as { view: string }).view, 'FULL');
+
+    const coordinatorResponse = await api('COORDINATOR_ORIGIN', 'GET', `/cases/${item.id}`);
+    assert.equal(coordinatorResponse.status, 200);
+    const coordinatorBody = await coordinatorResponse.json();
+    assert.equal((coordinatorBody as { view: string }).view, 'FULL');
+    assertNoClinicalFields(coordinatorBody);
+
+    const [en, ar] = await approvedExplanations(item.id);
+    await seedReviewedSent(item.id);
+    await transition('DOCTOR', item.id, { transitionKey: 'REVIEW_CASE', expectedState: 'NEW', evidence: { approvedExplanationIds: [en, ar] } });
+    await transition('COORDINATOR_ORIGIN', item.id, { transitionKey: 'CREATE_REFERRAL_FROM_REVIEW', expectedState: 'CLINICIAN_REVIEWED', evidence: { toProviderId: receivingId, referralReason: 'Synthetic referral reason.' } });
+    const receivingResponse = await api('DOCTOR_RECEIVING', 'GET', `/cases/${item.id}`);
+    assert.equal(receivingResponse.status, 200);
+    const receivingBody = await receivingResponse.json();
+    assert.equal((receivingBody as { view: string }).view, 'REFERRAL_PACKET');
+    assertNoClinicalFields(receivingBody);
+  });
+
+  test('T-303p reviewReadiness changes through draft, generation, approvals, and dispatch', async () => {
+    const created = await createCaseHttp();
+    const caseId = (await created.json() as { case: { id: string } }).case.id;
+    const readiness = async () => (await (await api('DOCTOR', 'GET', `/cases/${caseId}`)).json() as { reviewReadiness: Record<string, boolean> }).reviewReadiness;
+    assert.deepEqual(await readiness(), { draftComplete: false, explanationsGenerated: false, explanationsApprovedEN: false, explanationsApprovedAR: false, resultReviewedDispatched: false });
+    assert.equal((await api('DOCTOR', 'PUT', `/cases/${caseId}/review-draft`, completeDraft())).status, 200);
+    assert.equal((await readiness()).draftComplete, true);
+    const generated = await api('DOCTOR', 'POST', `/cases/${caseId}/explanations/generate`, {});
+    const rows = (await generated.json() as { explanations: Array<{ id: string; language: string }> }).explanations;
+    assert.equal((await readiness()).explanationsGenerated, true);
+    const en = rows.find((row) => row.language === 'EN')!;
+    const ar = rows.find((row) => row.language === 'AR')!;
+    assert.equal((await api('DOCTOR', 'POST', `/cases/${caseId}/explanations/${en.id}/approve`, {})).status, 200);
+    assert.equal((await readiness()).explanationsApprovedEN, true);
+    assert.equal((await readiness()).explanationsApprovedAR, false);
+    assert.equal((await api('DOCTOR', 'POST', `/cases/${caseId}/explanations/${ar.id}/approve`, {})).status, 200);
+    assert.equal((await readiness()).explanationsApprovedAR, true);
+    assert.equal((await transition('DOCTOR', caseId, { transitionKey: 'REVIEW_CASE', expectedState: 'NEW', evidence: { approvedExplanationIds: [en.id, ar.id] } })).status, 200);
+    const notification = await prisma.notification.findFirstOrThrow({ where: { caseId, templateKey: 'result_reviewed' } });
+    assert.equal((await api('COORDINATOR_ORIGIN', 'POST', `/notifications/${notification.id}/dispatch`, {})).status, 200);
+    assert.equal((await readiness()).resultReviewedDispatched, true);
+  });
+
+  test('T-303p available transitions enforce role, provider, approval facts, and perform read-only previews', async () => {
+    const item = await makeCase('NEW', { route: 'REFERRAL', assigned: true });
+    const beforeEvents = await prisma.caseEvent.count({ where: { caseId: item.id } });
+    const first = await api('DOCTOR', 'GET', `/cases/${item.id}/available-transitions`);
+    assert.equal(first.status, 200);
+    const firstRows = await first.json() as Array<{ transitionKey: string; allowed: boolean; blockedBy: Array<{ code: string }> }>;
+    const review = firstRows.find((row) => row.transitionKey === 'REVIEW_CASE');
+    assert.equal(review?.allowed, false);
+    assert.ok(review?.blockedBy.some((entry) => entry.code === 'EVIDENCE_MISSING'));
+    const [en, ar] = await approvedExplanations(item.id);
+    const afterApprovals = await api('DOCTOR', 'GET', `/cases/${item.id}/available-transitions`);
+    const reviewAfter = ((await afterApprovals.json()) as typeof firstRows).find((row) => row.transitionKey === 'REVIEW_CASE');
+    assert.equal(reviewAfter?.allowed, true);
+
+    const coordinatorCase = await makeCase('CLINICIAN_REVIEWED', { route: 'REFERRAL' });
+    await seedReviewedSent(coordinatorCase.id);
+    const coordinatorResponse = await api('COORDINATOR_ORIGIN', 'GET', `/cases/${coordinatorCase.id}/available-transitions`);
+    assert.equal(coordinatorResponse.status, 200);
+    const coordinatorRows = await coordinatorResponse.json() as Array<{ transitionKey: string }>;
+    assert.ok(coordinatorRows.length > 0);
+    assert.ok(coordinatorRows.every((row) => row.transitionKey !== 'REVIEW_CASE'));
+    assert.equal((await api('DOCTOR_RECEIVING', 'GET', `/cases/${item.id}/available-transitions`)).status, 404);
+    assert.equal((await api('PATIENT', 'GET', `/cases/${item.id}/available-transitions`)).status, 403);
+    assert.equal((await api('ADMIN', 'GET', `/cases/${item.id}/available-transitions`)).status, 403);
+    assert.equal(await prisma.caseEvent.count({ where: { caseId: item.id } }), beforeEvents);
+    assert.equal(await prisma.caseEvent.count({ where: { caseId: coordinatorCase.id } }), 1);
+    assert.ok(await prisma.auditLog.findFirst({ where: { actorId: users.DOCTOR.id, action: 'AVAILABLE_TRANSITIONS_READ', entityId: item.id } }));
+  });
+
+  test('T-303p evidence reads filter clinical kinds, page, and audit each role read', async () => {
+    const item = await makeCase('REFERRAL_PENDING');
+    await prisma.evidence.createMany({ data: [
+      { caseId: item.id, kind: 'CONFIRMATORY_RESULT', recordedBy: users.DOCTOR.id, details: { outcome: 'NEEDS_REFERRAL' }, createdAt: new Date(now.getTime() + 1) },
+      { caseId: item.id, kind: 'APPROVED_CLINICAL_PLAN', recordedBy: users.DOCTOR.id, details: { note: 'Private clinical plan' }, createdAt: new Date(now.getTime() + 2) },
+      { caseId: item.id, kind: 'CONTACT_ATTEMPTS', recordedBy: users.COORDINATOR_ORIGIN.id, details: { count: 1 }, createdAt: new Date(now.getTime() + 3) },
+    ] });
+    const doctorResponse = await api('DOCTOR', 'GET', `/cases/${item.id}/evidence?limit=2`);
+    assert.equal(doctorResponse.status, 200);
+    const doctorPage = await doctorResponse.json() as { items: Array<{ kind: string }>; nextCursor: string | null };
+    assert.equal(doctorPage.items.length, 2);
+    assert.ok(doctorPage.nextCursor);
+    const doctorSecond = await api('DOCTOR', 'GET', `/cases/${item.id}/evidence?limit=2&cursor=${encodeURIComponent(doctorPage.nextCursor!)}`);
+    assert.equal(((await doctorSecond.json()) as { items: unknown[] }).items.length, 1);
+    const coordinatorResponse = await api('COORDINATOR_ORIGIN', 'GET', `/cases/${item.id}/evidence?limit=10`);
+    assert.equal(coordinatorResponse.status, 200);
+    const coordinatorItems = (await coordinatorResponse.json() as { items: Array<{ kind: string }> }).items;
+    assert.deepEqual(coordinatorItems.map((entry) => entry.kind), ['CONTACT_ATTEMPTS']);
+    for (const actor of [users.DOCTOR.id, users.COORDINATOR_ORIGIN.id]) {
+      assert.ok(await prisma.auditLog.findFirst({ where: { actorId: actor, action: 'CASE_EVIDENCE_READ', entityId: item.id } }));
+    }
+  });
+
   test('HTTP happy journey uses each provider role and receiving DTO remains a ReferralPacket', async () => {
     const item = await makeCase('NEW', { route: 'REFERRAL', assigned: true });
     const explanations = await approvedExplanations(item.id);
@@ -823,7 +961,11 @@ async function assertError(response: Response, status: number, code: string): Pr
 }
 
 function assertNoClinicalFields(value: unknown): void {
-  const forbidden = new Set(['resultCategory', 'resultSummaryApproved', 'preliminarySummary', 'originOnlyNotes']);
+  const forbidden = new Set([
+    'resultCategory', 'resultCategoryCode', 'resultSummaryApproved', 'preliminarySummary',
+    'recommendedAction', 'reviewDraft', 'reviewReadiness', 'intake', 'approved',
+    'draftHash', 'doctorNote', 'originOnlyNotes',
+  ]);
   const visit = (item: unknown): void => {
     if (Array.isArray(item)) item.forEach(visit);
     else if (item && typeof item === 'object') {

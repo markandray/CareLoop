@@ -302,7 +302,18 @@ Verification (2026-11-06): `npm run lint` passes, root `npm run build` passes fo
 
 ## T-303p — Staff case view and workflow read APIs
 
-Status (2026-11-07): Updated two confirmatory-result fixtures with outcome-specific evidence. `docker info` failed (exit 1: permission denied on Docker API socket); DB tests were NOT executed. `npm run build` and `npx tsc --noEmit -p server` were invoked but returned no exit code in this sandbox. Route-level T-303p scenarios, opposite/missing-outcome HTTP regressions, PREVIEW mode, and discriminated view changes remain incomplete. Commit was blocked (exit 128: cannot create `.git/index.lock`). Owner verification commands after completion: `npm run build`, `npm test`, and `npm run test:db` twice.
+Status: written, awaiting owner execution. Named `node:test` database scenarios added in `server/tests/transitions.db.ts` and `server/tests/transitions.routes.db.ts`:
+
+- `CREATE_REFERRAL_AFTER_CONFIRMATION rejects missing or opposite confirmatory outcomes without writes`
+- `CLOSE_NOT_CONFIRMED rejects missing or opposite confirmatory outcomes without writes`
+- `T-303p confirmatory result endpoint validates scope and records evidence, event, and audit for both outcomes`
+- `T-303p both confirmatory outcomes feed their required transitions end to end`
+- `T-303p staff case detail marks full and referral packet views and excludes clinical fields for coordinator and receiving users`
+- `T-303p reviewReadiness changes through draft, generation, approvals, and dispatch`
+- `T-303p available transitions enforce role, provider, approval facts, and perform read-only previews`
+- `T-303p evidence reads filter clinical kinds, page, and audit each role read`
+
+Status (2026-11-07): Outcome-specific confirmatory fixtures and the named route/evaluator tests above are written. `docker info` failed (exit 1: permission denied on Docker API socket); DB tests were NOT executed. In this continuation, `npx tsc --noEmit -p server` passed (EXIT=0), and `npm test` passed (263/263, EXIT=0). PREVIEW mode and discriminated view changes remain incomplete. Owner must execute the DB tests and verify the remaining T-303p implementation before marking ready.
 
 Named evaluator regressions added in `server/tests/stateMachine.test.ts`:
 
