@@ -41,6 +41,8 @@ export interface TransitionFacts {
   approvedExplanationExists?: boolean;
   resultReviewedDispatched?: boolean;
   confirmatoryResultExists?: boolean;
+  confirmatoryResultNeedsReferral?: boolean;
+  confirmatoryResultNotConfirmed?: boolean;
   currentReferralExists?: boolean;
   currentReferralAccepted?: boolean;
   currentReferralReassignable?: boolean;
@@ -119,6 +121,8 @@ const boolFactNames: ReadonlySet<TransitionFactKey> = new Set([
   'approvedExplanationExists',
   'resultReviewedDispatched',
   'confirmatoryResultExists',
+  'confirmatoryResultNeedsReferral',
+  'confirmatoryResultNotConfirmed',
   'currentReferralExists',
   'currentReferralAccepted',
   'currentReferralReassignable',

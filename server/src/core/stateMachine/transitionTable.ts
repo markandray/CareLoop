@@ -25,6 +25,8 @@ export type TransitionFactKey =
   | 'approvedExplanationExists'
   | 'resultReviewedDispatched'
   | 'confirmatoryResultExists'
+  | 'confirmatoryResultNeedsReferral'
+  | 'confirmatoryResultNotConfirmed'
   | 'currentReferralExists'
   | 'currentReferralAccepted'
   | 'currentReferralReassignable'
@@ -138,7 +140,7 @@ const policies = {
   },
   CREATE_REFERRAL_AFTER_CONFIRMATION: {
     providerRules: ownDoctor,
-    requiredFacts: ['confirmatoryResultExists'],
+    requiredFacts: ['confirmatoryResultNeedsReferral'],
     ownerAfter: queue('COORDINATOR', 'RECEIVING'),
     dueAtRule: { slaKey: 'referralAcceptance', base: 'NOW' },
     notificationTemplate: 'referral_started',
@@ -146,7 +148,7 @@ const policies = {
   },
   CLOSE_NOT_CONFIRMED: {
     providerRules: ownDoctor,
-    requiredFacts: ['confirmatoryResultExists'],
+    requiredFacts: ['confirmatoryResultNotConfirmed'],
     ...close('NOT_CONFIRMED'),
   },
   CLOSE_CONFIRMATION_PATIENT_DECLINED: {

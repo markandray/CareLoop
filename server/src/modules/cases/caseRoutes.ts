@@ -4,6 +4,7 @@ import {
   ActorType,
   ConsentScope,
   type PrismaClient,
+  EvidenceKind,
 } from '@prisma/client';
 import {
   CaseTransitionResponseSchema,
@@ -20,6 +21,8 @@ import {
   makeCursorPageSchema,
   type TransitionRequest,
   DeclineCareRequestSchema,
+  ConfirmatoryResultRequestSchema,
+  EvidenceDtoSchema,
 } from '@careloop/shared';
 import type { Clock } from '../../core/clock';
 import { requireRole } from '../../middleware/role/roleMiddleware';
@@ -76,6 +79,23 @@ export function createCaseRouter(
       }
     },
   );
+
+  router.post('/:id/confirmatory-results', requireRole('DOCTOR'), validateBody(ConfirmatoryResultRequestSchema), async (req, res, next) => {
+    try {
+      const result = await withTransaction(prisma, async (tx) => {
+        const id = caseIdParam(req);
+        const row = await tx.screeningCase.findFirst({ where: { id, originProviderId: req.user!.providerId ?? '00000000-0000-0000-0000-000000000000' }, select: { id: true, state: true } });
+        if (!row) throw AppError.notFound('Case not found.');
+        if (row.state !== CaseState.CONFIRMATION_PENDING) throw new AppError(409, 'INVALID_TRANSITION', 'Confirmatory results can only be recorded while confirmation is pending.');
+        const now = clock.now();
+        const evidence = await tx.evidence.create({ data: { caseId: row.id, kind: EvidenceKind.CONFIRMATORY_RESULT, recordedBy: req.user!.id, details: { outcome: req.body.outcome, note: req.body.note }, createdAt: now } });
+        const event = await appendEvent(tx, { caseId: row.id, type: CaseEventType.CONFIRMATORY_RESULT_RECORDED, actorType: ActorType.USER, actorId: req.user!.id, payload: { outcome: req.body.outcome } }, clock);
+        await record(tx, { actorType: ActorType.USER, actorId: req.user!.id, action: 'CONFIRMATORY_RESULT_RECORDED', entityType: 'ScreeningCase', entityId: row.id }, clock);
+        return { evidence, eventId: event.id };
+      });
+      res.status(201).json({ evidence: EvidenceDtoSchema.parse({ ...result.evidence, createdAt: result.evidence.createdAt.toISOString() }), eventId: result.eventId });
+    } catch (error) { next(error); }
+  });
 
   router.post(
     '/:id/transitions',

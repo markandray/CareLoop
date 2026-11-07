@@ -125,11 +125,11 @@ export async function loadFacts(
     }),
     tx.evidence.findFirst({
       where: { caseId: caseRecord.id, kind: EvidenceKind.CONFIRMATORY_RESULT },
-      select: { id: true },
+      select: { id: true, details: true },
     }),
     tx.caseEvent.findFirst({
       where: { caseId: caseRecord.id, type: CaseEventType.CONFIRMATORY_RESULT_RECORDED },
-      select: { id: true },
+      select: { id: true, payload: true },
     }),
     tx.evidence.findFirst({
       where: { caseId: caseRecord.id, kind: EvidenceKind.PATIENT_DECLINE },
@@ -201,6 +201,8 @@ export async function loadFacts(
       approvedExplanationRows.some((row) => row.language === 'AR'),
     resultReviewedDispatched: Boolean(reviewedNotificationEvent),
     confirmatoryResultExists: Boolean(confirmatoryEvidence || confirmatoryEvent),
+    confirmatoryResultNeedsReferral: outcomeOf(confirmatoryEvidence?.details, confirmatoryEvent?.payload) === 'NEEDS_REFERRAL',
+    confirmatoryResultNotConfirmed: outcomeOf(confirmatoryEvidence?.details, confirmatoryEvent?.payload) === 'NOT_CONFIRMED',
     currentReferralExists:
       Boolean(currentReferral) &&
       (key !== 'ACCEPT_REFERRAL' || currentReferral?.status === ReferralStatus.PENDING),
@@ -264,4 +266,11 @@ function currentDraftFields(row: CaseRecord) {
 function currentDraftHash(row: CaseRecord): string | null {
   const fields = currentDraftFields(row);
   return fields ? hashExplanationInput(fields) : null;
+}
+
+function outcomeOf(details: unknown, payload: unknown): string | null {
+  for (const value of [details, payload]) {
+    if (value && typeof value === 'object' && !Array.isArray(value) && 'outcome' in value && typeof (value as { outcome?: unknown }).outcome === 'string') return (value as { outcome: string }).outcome;
+  }
+  return null;
 }

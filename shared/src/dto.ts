@@ -383,8 +383,6 @@ export const AvailableTransitionBlockSchema = StrictObject({ code: AvailableTran
 export const AvailableTransitionSchema = StrictObject({ transitionKey: z.string(), label: z.string(), allowed: z.boolean(), blockedBy: z.array(AvailableTransitionBlockSchema), requiredEvidenceFields: z.array(z.string()), needsDelayReason: z.boolean() });
 export type AvailableTransition = z.infer<typeof AvailableTransitionSchema>;
 export const AvailableTransitionsResponseSchema = z.array(AvailableTransitionSchema);
-export const ConfirmatoryResultRequestSchema = StrictObject({ outcome: z.enum(['NEEDS_REFERRAL','NOT_CONFIRMED']), note: z.string().trim().min(10).max(500) });
-export type ConfirmatoryResultRequest = z.infer<typeof ConfirmatoryResultRequestSchema>;
 
 
 export const CaseListItemSchema = StrictObject({
@@ -605,9 +603,8 @@ export type ConsentRequestNotificationRequest = z.infer<
 >;
 
 export const ConfirmatoryResultRequestSchema = StrictObject({
-  resultCategory: z.string().trim().min(1).max(160),
-  findings: z.string().trim().min(1).max(4000),
-  recordedAt: UtcTimestampSchema.optional(),
+  outcome: z.enum(['NEEDS_REFERRAL', 'NOT_CONFIRMED']),
+  note: z.string().trim().min(10).max(500),
 });
 export type ConfirmatoryResultRequest = z.infer<
   typeof ConfirmatoryResultRequestSchema
