@@ -28,6 +28,9 @@ import {
   CoordinatorEvidenceCursorPageSchema,
   CoordinatorEvidenceKindSchema,
   AvailableTransitionsResponseSchema,
+  TransitionEvidenceSchemas,
+  transitionMatrix,
+  type TransitionKey,
 } from '@careloop/shared';
 import type { Clock } from '../../core/clock';
 import { requireRole } from '../../middleware/role/roleMiddleware';
@@ -48,6 +51,8 @@ import { caseVisibility } from './caseVisibility';
 import { TemplateExplanationProvider } from '../explanation/provider';
 import { generateValidatedExplanation, isSafePatientDoctorNote } from '../explanation/validator';
 import { nextSteps, resultCategories } from '../explanation/catalog';
+import { loadFacts } from './transitionFacts';
+import { evaluateTransition } from '../../core/stateMachine/evaluateTransition';
 
 export function createCaseRouter(
   prisma: PrismaClient,
@@ -300,6 +305,30 @@ export function createCaseRouter(
     },
   );
 
+  router.get('/:id/available-transitions', requireRole('DOCTOR', 'COORDINATOR'), async (req, res, next) => {
+    try {
+      const actor = toCaseActor(req);
+      const rows = await withTransaction(prisma, async (tx) => {
+        const now = clock.now();
+        const row = await tx.screeningCase.findFirst({ where: { AND: [{ id: caseIdParam(req) }, caseVisibility(actor, now)] }, include: caseDetailInclude });
+        if (!row) throw AppError.notFound('Case not found.');
+        const definitions = transitionMatrix.filter((item) => item.from === row.state);
+        const previews = [];
+        for (const definition of definitions) {
+          const key = definition.key as TransitionKey;
+          const evidence = previewEvidence(key, definition.evidenceFields, row);
+          const loaded = await loadFacts(tx, row, key, { userId: actor.userId, role: actor.role, providerId: actor.providerId }, { now, evidence });
+          const evaluated = evaluateTransition({ transitionKey: key, expectedState: row.state, actor: { userId: actor.userId, role: actor.role, providerId: actor.providerId }, case: { state: row.state, originProviderId: row.originProviderId, ownerUserId: row.ownerUserId, intakeUrgency: row.intakeUrgency, urgencyLabel: row.urgencyLabel, receivingProviderId: loaded.currentReferral?.toProviderId }, facts: loaded.facts, evidence, delayReason: key === 'RESCHEDULE_APPOINTMENT' ? 'APPOINTMENT_RESCHEDULED' : undefined, now });
+          const blockedBy = evaluated.ok ? [] : [{ code: (evaluated.code === 'VALIDATION_ERROR' || evaluated.code === 'CONFLICT' ? 'EVIDENCE_MISSING' : evaluated.code) as 'FORBIDDEN' | 'EVIDENCE_MISSING' | 'CONSENT_REQUIRED' | 'DELAY_REASON_REQUIRED' | 'INVALID_TRANSITION', message: blockMessage(evaluated.code, evaluated.details) }];
+          previews.push({ transitionKey: key, label: key.replaceAll('_', ' ').toLowerCase().replace(/^./, (letter) => letter.toUpperCase()), allowed: evaluated.ok, blockedBy, requiredEvidenceFields: definition.evidenceFields, needsDelayReason: key === 'RESCHEDULE_APPOINTMENT' || (key === 'REASSIGN_REFERRAL' && row.dueAt !== null && row.dueAt < now) });
+        }
+        await record(tx, { actorType: ActorType.USER, actorId: actor.userId, action: 'AVAILABLE_TRANSITIONS_READ', entityType: 'ScreeningCase', entityId: row.id }, clock);
+        return previews;
+      });
+      res.status(200).json(AvailableTransitionsResponseSchema.parse(rows));
+    } catch (error) { next(error); }
+  });
+
   router.get('/:id/evidence', requireRole('DOCTOR', 'COORDINATOR', 'ADMIN'), validateQuery(CursorQuerySchema), async (req, res, next) => {
     try {
       const query = CursorQuerySchema.parse(req.query);
@@ -375,6 +404,16 @@ export function createCaseRouter(
 
   return router;
 }
+
+function previewEvidence(key: TransitionKey, fields: readonly string[], row: { id: string; originProviderId: string; explanations: Array<{ id: string; language: string; status: string; inputHash: string }>; reviewDraftResultCategoryCode: string | null; reviewDraftNextStepCode: string | null; reviewDraftUrgencyLabel: 'ROUTINE' | 'URGENT' | null; reviewRoute: string | null; reviewDraftDoctorNote: string | null }): Record<string, unknown> {
+  const evidence: Record<string, unknown> = {};
+  const values: Record<string, unknown> = { patientId: '11111111-1111-4111-8111-111111111111', originProviderId: row.originProviderId, pathway: 'Preview', screeningType: 'Preview', resultCategory: 'Preview', preliminarySummary: 'Preview', recommendedAction: 'Preview', intakeUrgency: 'ROUTINE', assignedDoctorId: '11111111-1111-4111-8111-111111111111', toProviderId: '11111111-1111-4111-8111-111111111111', referralId: '11111111-1111-4111-8111-111111111111', referralReason: 'Preview', scheduledAt: '2030-01-01T00:00:00.000Z', location: 'Preview', carePlan: 'Preview', followUpAt: '2030-01-02T00:00:00.000Z', documentedReason: 'Preview', externalProviderName: 'Preview', facilityContact: 'Preview', handoverSummary: 'Preview', careCompletionSummary: 'Preview', postTreatmentFindings: 'Preview', surveillancePlan: 'Preview' };
+  for (const raw of fields) { const field = raw.split('=')[0].replace('?', ''); if (field === 'closureReason') values[field] = raw.split('=')[1]; else if (field !== 'delayReason') evidence[field] = values[field] ?? 'Preview'; }
+  if (key === 'REVIEW_CASE') evidence.approvedExplanationIds = row.explanations.filter((item) => item.status === 'APPROVED').slice(0, 2).map((item) => item.id);
+  const parsed = TransitionEvidenceSchemas[key].safeParse(evidence);
+  return parsed.success ? parsed.data as Record<string, unknown> : evidence;
+}
+function blockMessage(code: string, details?: Record<string, unknown>): string { const required = details?.required; if (code === 'EVIDENCE_MISSING' && typeof required === 'string') return `Required workflow fact is not recorded: ${required}.`; if (code === 'FORBIDDEN') return 'This role or provider cannot perform this transition.'; if (code === 'CONSENT_REQUIRED') return 'Active cross-provider consent is required.'; if (code === 'DELAY_REASON_REQUIRED') return 'A delay reason is required.'; if (code === 'INVALID_TRANSITION') return 'This transition is not available from the current state.'; return 'Complete the required transition evidence.'; }
 
 function decodeReferralCursor(cursor: string): { createdAt: Date; id: string } {
   try {
