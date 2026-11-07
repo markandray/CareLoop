@@ -302,6 +302,8 @@ Verification (2026-11-06): `npm run lint` passes, root `npm run build` passes fo
 
 ## T-303p — Staff case view and workflow read APIs
 
+Status (2026-11-07): Updated two confirmatory-result fixtures with outcome-specific evidence. `docker info` failed (exit 1: permission denied on Docker API socket); DB tests were NOT executed. `npm run build` and `npx tsc --noEmit -p server` were invoked but returned no exit code in this sandbox. Route-level T-303p scenarios, opposite/missing-outcome HTTP regressions, PREVIEW mode, and discriminated view changes remain incomplete. Commit was blocked (exit 128: cannot create `.git/index.lock`). Owner verification commands after completion: `npm run build`, `npm test`, and `npm run test:db` twice.
+
 Named evaluator regressions added in `server/tests/stateMachine.test.ts`:
 
 - `requires NEEDS_REFERRAL for CREATE_REFERRAL_AFTER_CONFIRMATION`

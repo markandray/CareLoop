@@ -35,7 +35,7 @@ import {
 import type { Clock } from '../../core/clock';
 import { requireRole } from '../../middleware/role/roleMiddleware';
 import { validateBody, validateQuery } from '../../middleware/validate/validateRequest';
-import { projectPatientCaseEvent, projectStaffCaseEvent } from './caseProjection';
+import { caseDetailInclude, projectPatientCaseEvent, projectStaffCaseEvent } from './caseProjection';
 import { createCase, getCase, listCaseEvents, listCases } from './caseService';
 import { executeTransition } from './transitionService';
 import type { CaseActor } from './caseVisibility';
@@ -314,7 +314,7 @@ export function createCaseRouter(
         const now = clock.now();
         const row = await tx.screeningCase.findFirst({ where: { AND: [{ id: caseIdParam(req) }, caseVisibility(actor, now)] }, include: caseDetailInclude });
         if (!row) throw AppError.notFound('Case not found.');
-        const definitions = transitionMatrix.filter((item) => item.from === row.state && item.allowedRoles.includes(actor.role));
+        const definitions = transitionMatrix.filter((item) => item.from === row.state && item.allowedRoles.some((role) => role === actor.role));
         const previews = [];
         for (const definition of definitions) {
           const key = definition.key as TransitionKey;

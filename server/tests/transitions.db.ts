@@ -580,7 +580,7 @@ test('confirmation route can close NOT_CONFIRMED or proceed to referral after co
         caseId: item.id,
         kind: 'CONFIRMATORY_RESULT',
         recordedBy: doctorOrigin,
-        details: { result: 'confirmatory result recorded' },
+        details: { outcome: branch === 'CLOSE_NOT_CONFIRMED' ? 'NOT_CONFIRMED' : 'NEEDS_REFERRAL', note: 'Synthetic confirmatory result' },
         createdAt: now,
       },
     });
@@ -725,7 +725,7 @@ async function prepareTransitionFixture(key: Exclude<TransitionKey, 'CREATE_CASE
         caseId: item.id,
         kind: 'CONFIRMATORY_RESULT',
         recordedBy: doctorOrigin,
-        details: { result: 'Synthetic confirmatory result' },
+        details: { outcome: key === 'CLOSE_NOT_CONFIRMED' ? 'NOT_CONFIRMED' : 'NEEDS_REFERRAL', note: 'Synthetic confirmatory result' },
         createdAt: now,
       },
     });

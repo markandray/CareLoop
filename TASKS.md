@@ -186,6 +186,7 @@ Branch naming: `task/T-xxx-short-name`. Owner reviews and merges.
 
 #### [ ] T-303p Staff case view completion
 - Agent: Codex. Branch: `task/T-303p-case-view`.
+- Status: ready for owner verification (partial); Docker DB tests were NOT executed because Docker socket access is denied. `npm run build` and server typecheck returned no exit code; commit blocked by `.git/index.lock` permission.
 - Status: ready for owner verification.
 - Scope: full staff case detail contract, evaluator transition preview, confirmatory result outcomes, and role-scoped evidence read.
 - Verification remains pending; see docs/07.
