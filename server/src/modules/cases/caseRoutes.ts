@@ -23,6 +23,11 @@ import {
   DeclineCareRequestSchema,
   ConfirmatoryResultRequestSchema,
   EvidenceDtoSchema,
+  EvidenceCursorPageSchema,
+  CoordinatorEvidenceDtoSchema,
+  CoordinatorEvidenceCursorPageSchema,
+  CoordinatorEvidenceKindSchema,
+  AvailableTransitionsResponseSchema,
 } from '@careloop/shared';
 import type { Clock } from '../../core/clock';
 import { requireRole } from '../../middleware/role/roleMiddleware';
@@ -294,6 +299,29 @@ export function createCaseRouter(
       }
     },
   );
+
+  router.get('/:id/evidence', requireRole('DOCTOR', 'COORDINATOR', 'ADMIN'), validateQuery(CursorQuerySchema), async (req, res, next) => {
+    try {
+      const query = CursorQuerySchema.parse(req.query);
+      const cursor = query.cursor ? decodeReferralCursor(query.cursor) : undefined;
+      const page = await withTransaction(prisma, async (tx) => {
+        const actor = toCaseActor(req);
+        const row = await tx.screeningCase.findFirst({ where: { AND: [{ id: caseIdParam(req) }, caseVisibility(actor, clock.now())] }, select: { id: true, originProviderId: true } });
+        if (!row) throw AppError.notFound('Case not found.');
+        if (actor.role === 'DOCTOR' && actor.providerId !== row.originProviderId) throw AppError.notFound('Case not found.');
+        const permittedKinds = actor.role === 'COORDINATOR' ? CoordinatorEvidenceKindSchema.options : undefined;
+        const rows = await tx.evidence.findMany({ where: { caseId: row.id, ...(permittedKinds ? { kind: { in: [...permittedKinds] } } : {}), ...(cursor ? { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] } : {}) }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: query.limit + 1 });
+        await record(tx, { actorType: ActorType.USER, actorId: actor.userId, action: 'CASE_EVIDENCE_READ', entityType: 'ScreeningCase', entityId: row.id }, clock);
+        return rows;
+      });
+      const hasMore = page.length > query.limit;
+      const rows = hasMore ? page.slice(0, query.limit) : page;
+      const items = rows.map((row) => (req.user!.role === 'COORDINATOR' ? CoordinatorEvidenceDtoSchema : EvidenceDtoSchema).parse({ ...row, createdAt: row.createdAt.toISOString() }));
+      const last = rows[rows.length - 1];
+      const output = { items, nextCursor: hasMore && last ? encodeReferralCursor(last.createdAt, last.id) : null, updatedAt: clock.now().toISOString() };
+      res.status(200).json(req.user!.role === 'COORDINATOR' ? CoordinatorEvidenceCursorPageSchema.parse(output) : EvidenceCursorPageSchema.parse(output));
+    } catch (error) { next(error); }
+  });
 
   router.get(
     '/:id/events',

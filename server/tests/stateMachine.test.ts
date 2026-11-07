@@ -29,6 +29,8 @@ const allFacts: TransitionFacts = {
   approvedExplanationExists: true,
   resultReviewedDispatched: true,
   confirmatoryResultExists: true,
+  confirmatoryResultNeedsReferral: true,
+  confirmatoryResultNotConfirmed: true,
   currentReferralExists: true,
   currentReferralAccepted: true,
   currentReferralReassignable: true,
@@ -167,6 +169,17 @@ function baseInput(key: TransitionKey): EvaluateTransitionInput {
 }
 
 describe('state machine table and evaluator', () => {
+  it('requires NEEDS_REFERRAL for CREATE_REFERRAL_AFTER_CONFIRMATION', () => {
+    const input = baseInput('CREATE_REFERRAL_AFTER_CONFIRMATION');
+    input.facts.confirmatoryResultNeedsReferral = false;
+    expect(evaluateTransition(input)).toMatchObject({ ok: false, code: 'EVIDENCE_MISSING' });
+  });
+
+  it('requires NOT_CONFIRMED for CLOSE_NOT_CONFIRMED', () => {
+    const input = baseInput('CLOSE_NOT_CONFIRMED');
+    input.facts.confirmatoryResultNotConfirmed = false;
+    expect(evaluateTransition(input)).toMatchObject({ ok: false, code: 'EVIDENCE_MISSING' });
+  });
   it('covers exactly the shared TransitionKey vocabulary', () => {
     expect(Object.keys(transitionTable).sort()).toEqual(
       [...TransitionKeySchema.options].sort(),
