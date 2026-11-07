@@ -10,7 +10,7 @@ Use both seeded doctor accounts from the README: the doctor at each provider. Fo
 4. Create a case for a patient whose preferred language is English and another whose preferred language is Arabic. Use the combobox only by keyboard for one creation: type two or more characters, ArrowDown/ArrowUp, Enter to select, and Escape to close results; verify `aria-activedescendant` follows the active option. Confirm successful create navigates to the new detail and the doctor is restricted to their provider.
 5. At **360 px** and **1280 px**, inspect all three worklist tabs, case detail, and create form for clipped content, horizontal page overflow, usable controls, and visible keyboard focus. Repeat for both seeded doctors.
 
-Record browser, viewport, test date, and any failures below after the owner completes this checklist. Current implementation note: the existing doctor detail DTO does not expose preliminary intake summary/action or structured review-draft fields, and the evidence-read endpoint remains planned; the detail page can show approved summary/action fields and explanation history but cannot display the original intake or structured draft values without an API contract change.
+Record browser, viewport, test date, and any failures below after the owner completes this checklist. Follow-up note: T-303p adds those server DTO fields and the evidence-read API contract; the T-303a client remains read-only and needs a later integration update to display them.
 
 Codex browser attempt (2026-11-07): the local login page opened, but the local Compose client/server stopped responding after the client rebuild; no doctor login or screen walkthrough was completed. The checklist above remains unverified.
 
@@ -285,3 +285,12 @@ The named HTTP DB scenarios in `server/tests/cases.routes.db.ts` are `patient se
 `stuck demo case reaches MEDIUM at 25 hours, HIGH at 72 hours, and LEVEL_3 at 96 hours` in `server/tests/demo-seed.db.ts` runs the actual HTTP seed against the test database, advances the injected clock, and runs the escalation sweep at each point. It asserts scores 45 and 65 with LEVEL_1 and LEVEL_2 respectively, then LEVEL_3 at 96 hours.
 
 Verification (2026-11-06): `npm run lint` passes, root `npm run build` passes for client/server/shared, `npm test` passes 208/208, and two consecutive `npm run test:db` runs each pass 195/195 with zero failures.
+
+## T-303p — Staff case view and workflow read APIs
+
+Named evaluator regressions added in `server/tests/stateMachine.test.ts`:
+
+- `requires NEEDS_REFERRAL for CREATE_REFERRAL_AFTER_CONFIRMATION`
+- `requires NOT_CONFIRMED for CLOSE_NOT_CONFIRMED`
+
+These prove the two confirmatory outcome facts are required by the pure evaluator. The following requested route scenarios still need dedicated named `node:test` coverage: full vs referral packet projection and recursive clinical-field exclusion; review-readiness progression; available-transition role/scope behavior and no-event dry run; confirmatory route permission/state behavior and persistence; and evidence filtering by role. Database execution is currently unavailable because Docker reports a permission error for its API socket. The initial `npm test` run occurred before the evaluator fixtures were updated and reported 255 passed / 4 failed; rerun after owner verification.

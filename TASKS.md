@@ -179,6 +179,12 @@ Branch naming: `task/T-xxx-short-name`. Owner reviews and merges.
 - Evidence (2026-11-07): implementation committed in numbered steps `c954949` (worklist), `b9e366f` (case view), `10cce76` (create case), `18dfd00` (helpers/error mapping), `6c8b796` (checklist/logs), plus TypeScript correction commit `90e1ab1`. Final `npm run lint` passes; `npm test` passes 259/259 (14 files); direct client `tsc --noEmit` passes. The root `npm run build` was launched with redirected output but did not return within the one-shot 30-second window; it was not polled per task instructions, so its exit code is unverified. Browser tool opened the local login page, but Compose services were unreachable after the client rebuild and doctor sign-in could not be completed. Manual owner walkthrough remains pending in docs/07. No server or shared contract changes.
 - Spec gap: the DOCTOR case DTO omits the original preliminary intake summary/action and structured review-draft fields, and there is no mounted evidence-read endpoint; this UI cannot show those original values without an API change.
 
+#### [ ] T-303p Staff case view completion
+- Agent: Codex. Branch: `task/T-303p-case-view`.
+- Status: ready for owner verification.
+- Scope: full staff case detail contract, evaluator transition preview, confirmatory result outcomes, and role-scoped evidence read.
+- Verification remains pending; see docs/07.
+
 ### [ ] T-304 Coordinator dashboard
 - Agent: Antigravity. Depends: T-301, T-205
 - Output: attention queue with reasons and suggested actions, contact log form, schedule appointment, delay reason, escalate, close with evidence.
