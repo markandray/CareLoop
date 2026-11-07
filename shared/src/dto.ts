@@ -279,8 +279,33 @@ export const CaseDetailPatientSchema = StrictObject({
 });
 export type CaseDetailPatient = z.infer<typeof CaseDetailPatientSchema>;
 
+export const ReviewDraftSummarySchema = StrictObject({
+  resultCategoryCode: z.string().nullable(),
+  nextStepCode: z.string().nullable(),
+  urgencyLabel: UrgencySchema.nullable(),
+  route: z.enum(['CONFIRMATION', 'REFERRAL']).nullable(),
+  doctorNote: z.string().nullable(),
+  draftHash: z.string().regex(/^[a-f0-9]{64}$/).nullable(),
+  complete: z.boolean(),
+});
+export const ReviewReadinessSchema = StrictObject({
+  draftComplete: z.boolean(),
+  explanationsGenerated: z.boolean(),
+  explanationsApprovedEN: z.boolean(),
+  explanationsApprovedAR: z.boolean(),
+  resultReviewedDispatched: z.boolean(),
+});
+const FullStaffCaseFields = {
+  view: z.literal('FULL'),
+  intake: StrictObject({ resultCategory: z.string(), preliminarySummary: z.string(), recommendedAction: z.string(), intakeUrgency: UrgencySchema }),
+  reviewDraft: ReviewDraftSummarySchema,
+  approved: StrictObject({ resultSummaryApproved: z.string().nullable(), recommendedNextStep: z.string().nullable(), urgencyLabel: UrgencySchema.nullable() }),
+  reviewReadiness: ReviewReadinessSchema,
+};
+
 export const CaseDetailDoctorSchema = StrictObject({
   ...CaseIdentityFields,
+  ...FullStaffCaseFields,
   pathway: z.string(),
   screeningType: z.string(),
   resultCategory: z.string(),
@@ -299,6 +324,7 @@ export type CaseDetailDoctor = z.infer<typeof CaseDetailDoctorSchema>;
 
 export const CaseDetailCoordinatorSchema = StrictObject({
   ...CaseIdentityFields,
+  view: z.literal('FULL'),
   pathway: z.string(),
   screeningType: z.string(),
   // Intentionally excludes resultCategory and resultSummaryApproved.
@@ -316,6 +342,7 @@ export type CaseDetailCoordinator = z.infer<typeof CaseDetailCoordinatorSchema>;
 
 export const CaseDetailAdminSchema = StrictObject({
   ...CaseIdentityFields,
+  ...FullStaffCaseFields,
   pathway: z.string(),
   screeningType: z.string(),
   resultCategory: z.string(),
@@ -333,6 +360,7 @@ export const CaseDetailAdminSchema = StrictObject({
 export type CaseDetailAdmin = z.infer<typeof CaseDetailAdminSchema>;
 
 export const ReferralPacketSchema = StrictObject({
+  view: z.literal('REFERRAL_PACKET'),
   referralId: UuidSchema,
   caseId: CaseIdSchema,
   patient: PatientSummarySchema,
@@ -347,6 +375,17 @@ export const ReferralPacketSchema = StrictObject({
   updatedAt: UtcTimestampSchema,
 });
 export type ReferralPacket = z.infer<typeof ReferralPacketSchema>;
+export const CaseViewResponseSchema = z.union([CaseDetailDoctorSchema, CaseDetailCoordinatorSchema, CaseDetailAdminSchema, ReferralPacketSchema]);
+export type CaseViewResponse = z.infer<typeof CaseViewResponseSchema>;
+
+export const AvailableTransitionBlockCodeSchema = z.enum(['FORBIDDEN', 'EVIDENCE_MISSING', 'CONSENT_REQUIRED', 'DELAY_REASON_REQUIRED', 'INVALID_TRANSITION']);
+export const AvailableTransitionBlockSchema = StrictObject({ code: AvailableTransitionBlockCodeSchema, message: z.string() });
+export const AvailableTransitionSchema = StrictObject({ transitionKey: z.string(), label: z.string(), allowed: z.boolean(), blockedBy: z.array(AvailableTransitionBlockSchema), requiredEvidenceFields: z.array(z.string()), needsDelayReason: z.boolean() });
+export type AvailableTransition = z.infer<typeof AvailableTransitionSchema>;
+export const AvailableTransitionsResponseSchema = z.array(AvailableTransitionSchema);
+export const ConfirmatoryResultRequestSchema = StrictObject({ outcome: z.enum(['NEEDS_REFERRAL','NOT_CONFIRMED']), note: z.string().trim().min(10).max(500) });
+export type ConfirmatoryResultRequest = z.infer<typeof ConfirmatoryResultRequestSchema>;
+
 
 export const CaseListItemSchema = StrictObject({
   id: CaseIdSchema,
@@ -386,22 +425,10 @@ export const EvidenceDtoSchema = StrictObject({
   createdAt: UtcTimestampSchema,
 });
 export type EvidenceDto = z.infer<typeof EvidenceDtoSchema>;
+export const CoordinatorEvidenceKindSchema = z.enum(['CONTACT_ATTEMPTS','APPOINTMENT_SCHEDULED','APPOINTMENT_ATTENDED','APPOINTMENT_MISSED','DELAY_REASON','ESCALATION_RECORD','CLOSURE_PROPOSAL','NOTIFICATION_DISPATCHED','REFERRAL_CREATED','REFERRAL_ACCEPTANCE','REFERRAL_REJECTION','REFERRAL_REASSIGNMENT','CONSENT_VERIFIED']);
+export const CoordinatorEvidenceDtoSchema = EvidenceDtoSchema.extend({ kind: CoordinatorEvidenceKindSchema }).strict();
+export type CoordinatorEvidenceDto = z.infer<typeof CoordinatorEvidenceDtoSchema>;
 
-export const CoordinatorEvidenceKindSchema = z.enum([
-  'CONTACT_ATTEMPTS',
-  'APPOINTMENT_SCHEDULED',
-  'APPOINTMENT_ATTENDED',
-  'APPOINTMENT_MISSED',
-  'DELAY_REASON',
-  'ESCALATION_RECORD',
-  'CLOSURE_PROPOSAL',
-]);
-export const CoordinatorEvidenceDtoSchema = EvidenceDtoSchema.extend({
-  kind: CoordinatorEvidenceKindSchema,
-}).strict();
-export type CoordinatorEvidenceDto = z.infer<
-  typeof CoordinatorEvidenceDtoSchema
->;
 
 export const ReferralDtoSchema = StrictObject({
   id: UuidSchema,

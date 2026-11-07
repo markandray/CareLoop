@@ -6,6 +6,8 @@ import {
   type Language,
 } from '@prisma/client';
 import { isSafePatientDoctorNote } from '../explanation/validator';
+import { ReviewDraftFieldsSchema } from '@careloop/shared';
+import { hashExplanationInput } from '../explanation/provider';
 import {
   CaseDetailAdminSchema,
   CaseDetailCoordinatorSchema,
@@ -39,6 +41,7 @@ export const caseDetailInclude = {
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   },
   explanations: { orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] },
+  evidence: { where: { kind: 'SCREENING_INTAKE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 1 },
   events: {
     include: { actor: true },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -196,6 +199,7 @@ export function projectCaseForActor(
     case 'DOCTOR':
       return CaseDetailDoctorSchema.parse({
         ...base,
+        ...fullStaffFields(row),
         pathway: row.pathway,
         screeningType: row.screeningType,
         resultCategory: row.resultCategory,
@@ -219,6 +223,7 @@ export function projectCaseForActor(
           : null);
       return CaseDetailCoordinatorSchema.parse({
         ...base,
+        view: 'FULL',
         pathway: row.pathway,
         screeningType: row.screeningType,
         approvedExplanation,
@@ -235,6 +240,7 @@ export function projectCaseForActor(
     case 'ADMIN': {
       return CaseDetailAdminSchema.parse({
         ...base,
+        ...fullStaffFields(row),
         pathway: row.pathway,
         screeningType: row.screeningType,
         resultCategory: row.resultCategory,
@@ -251,6 +257,27 @@ export function projectCaseForActor(
       });
     }
   }
+}
+
+function fullStaffFields(row: CaseProjectionRecord) {
+  const intake = row.evidence[0]?.details;
+  const raw = intake && typeof intake === 'object' && !Array.isArray(intake) ? intake as Record<string, unknown> : {};
+  const draft = ReviewDraftFieldsSchema.safeParse({
+    resultCategoryCode: row.reviewDraftResultCategoryCode, nextStepCode: row.reviewDraftNextStepCode,
+    urgencyLabel: row.reviewDraftUrgencyLabel, route: row.reviewRoute,
+    ...(row.reviewDraftDoctorNote !== null ? { doctorNote: row.reviewDraftDoctorNote } : {}),
+  });
+  const draftHash = draft.success ? hashExplanationInput(draft.data) : null;
+  const current = row.explanations.filter((item) => item.inputHash === draftHash && draftHash !== null);
+  const approvedEN = current.some((item) => item.language === 'EN' && item.status === 'APPROVED');
+  const approvedAR = current.some((item) => item.language === 'AR' && item.status === 'APPROVED');
+  return {
+    view: 'FULL' as const,
+    intake: { resultCategory: row.resultCategory, preliminarySummary: typeof raw.preliminarySummary === 'string' ? raw.preliminarySummary : '', recommendedAction: typeof raw.recommendedAction === 'string' ? raw.recommendedAction : '', intakeUrgency: row.intakeUrgency },
+    reviewDraft: { resultCategoryCode: row.reviewDraftResultCategoryCode, nextStepCode: row.reviewDraftNextStepCode, urgencyLabel: row.reviewDraftUrgencyLabel, route: row.reviewRoute === 'CONFIRMATION' || row.reviewRoute === 'REFERRAL' ? row.reviewRoute : null, doctorNote: row.reviewDraftDoctorNote, draftHash, complete: draft.success },
+    approved: { resultSummaryApproved: row.resultSummaryApproved, recommendedNextStep: row.recommendedNextStep, urgencyLabel: row.urgencyLabel },
+    reviewReadiness: { draftComplete: draft.success, explanationsGenerated: current.some((item) => item.language === 'EN') && current.some((item) => item.language === 'AR'), explanationsApprovedEN: approvedEN, explanationsApprovedAR: approvedAR, resultReviewedDispatched: row.events.some((event) => event.type === 'NOTIFICATION_SENT' && (event.payload as Record<string, unknown> | null)?.templateKey === 'result_reviewed') },
+  };
 }
 
 export function projectCaseListItem(row: CaseListProjectionRecord, attention?: { level: 'LOW' | 'MEDIUM' | 'HIGH'; score: number }): CaseListItem {
@@ -287,6 +314,7 @@ export function projectReferralPacket(
     throw new Error('A receiving-provider referral packet requires an approved explanation.');
   }
   return ReferralPacketSchema.parse({
+    view: 'REFERRAL_PACKET',
     referralId: referral.id,
     caseId: row.id,
     patient: patientSummary(row),
