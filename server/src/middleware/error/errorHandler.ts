@@ -46,6 +46,7 @@ export class AppError extends Error {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof AppError) {
+    if (err.statusCode >= 500) logServerError(err);
     return res.status(err.statusCode).json({
       error: {
         code: err.code,
@@ -71,7 +72,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   }
 
   // Unhandled / unexpected errors
-  console.error('Unhandled server error:', err);
+  logServerError(err);
   return res.status(500).json({
     error: {
       code: 'INTERNAL_ERROR',
@@ -79,3 +80,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     },
   });
 };
+
+function logServerError(error: unknown): void {
+  if (error instanceof Error) {
+    console.error('Unhandled server error:', error.stack ?? error.message);
+    return;
+  }
+  console.error('Unhandled server error:', error);
+}

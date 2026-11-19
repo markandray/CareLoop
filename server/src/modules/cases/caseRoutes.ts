@@ -103,7 +103,9 @@ export function createCaseRouter(
         await record(tx, { actorType: ActorType.USER, actorId: req.user!.id, action: 'CONFIRMATORY_RESULT_RECORDED', entityType: 'ScreeningCase', entityId: row.id }, clock);
         return { evidence, eventId: event.id };
       });
-      res.status(201).json({ evidence: EvidenceDtoSchema.parse({ ...result.evidence, createdAt: result.evidence.createdAt.toISOString() }), eventId: result.eventId });
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { caseId: _omitCaseId, ...evidenceForDto } = result.evidence;
+      res.status(201).json({ evidence: EvidenceDtoSchema.parse({ ...evidenceForDto, createdAt: result.evidence.createdAt.toISOString() }), eventId: result.eventId });
     } catch (error) { next(error); }
   });
 
@@ -347,7 +349,11 @@ export function createCaseRouter(
       });
       const hasMore = page.length > query.limit;
       const rows = hasMore ? page.slice(0, query.limit) : page;
-      const items = rows.map((row) => (req.user!.role === 'COORDINATOR' ? CoordinatorEvidenceDtoSchema : EvidenceDtoSchema).parse({ ...row, createdAt: row.createdAt.toISOString() }));
+      const items = rows.map((row) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { caseId: _omitCaseId, ...rowForDto } = row;
+        return (req.user!.role === 'COORDINATOR' ? CoordinatorEvidenceDtoSchema : EvidenceDtoSchema).parse({ ...rowForDto, createdAt: row.createdAt.toISOString() });
+      });
       const last = rows[rows.length - 1];
       const output = { items, nextCursor: hasMore && last ? encodeReferralCursor(last.createdAt, last.id) : null, updatedAt: clock.now().toISOString() };
       res.status(200).json(req.user!.role === 'COORDINATOR' ? CoordinatorEvidenceCursorPageSchema.parse(output) : EvidenceCursorPageSchema.parse(output));
