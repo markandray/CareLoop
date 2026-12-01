@@ -46,11 +46,14 @@ export class AppError extends Error {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof AppError) {
-    if (err.statusCode >= 500) logServerError(err);
+    const isServerError = err.statusCode >= 500;
+    if (isServerError) logServerError(err);
     return res.status(err.statusCode).json({
       error: {
         code: err.code,
-        message: err.message,
+        // Never send an internal 5xx message to the client; keep the real error
+        // in the server log only.
+        message: isServerError ? 'Internal server error.' : err.message,
         ...(err.details !== undefined ? { details: err.details } : {}),
       },
     });

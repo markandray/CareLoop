@@ -269,6 +269,8 @@ npm run test:db
 
 If `careloop_test` already exists, skip the `createdb` command. The tests apply pending migrations and create only synthetic test records there. PostgreSQL has no published host port.
 
+`npm run test:db` refuses to run concurrently with another database test run. Before the reset and migrate steps it takes a session-level PostgreSQL advisory lock on the `postgres` maintenance database (not on `careloop_test`, which the reset drops) and holds it until the run exits. A second `npm run test:db` started at the same time exits immediately with `Another test:db run is already using careloop_test. Wait for it or stop it.` The lock is released when the run finishes or crashes, so no stale lock is left behind. Run each test command alone.
+
 ## Run workspace apps locally
 
 Install dependencies with `npm install`, provide the environment values from `.env.example` in the shell, then run `npm run dev:server` and `npm run dev:client` in separate terminals. A local PostgreSQL service is required by the server.

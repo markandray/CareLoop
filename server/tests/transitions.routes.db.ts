@@ -348,7 +348,7 @@ describe('T-105b transition HTTP routes', () => {
     const review = firstRows.find((row) => row.transitionKey === 'REVIEW_CASE');
     assert.equal(review?.allowed, false);
     assert.ok(review?.blockedBy.some((entry) => entry.code === 'EVIDENCE_MISSING'));
-    const [en, ar] = await approvedExplanations(item.id);
+    await approvedExplanations(item.id);
     const afterApprovals = await api('DOCTOR', 'GET', `/cases/${item.id}/available-transitions`);
     const reviewAfter = ((await afterApprovals.json()) as typeof firstRows).find((row) => row.transitionKey === 'REVIEW_CASE');
     assert.equal(reviewAfter?.allowed, true);
