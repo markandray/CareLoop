@@ -24,23 +24,23 @@ export function createReferralRouter(prisma: PrismaClient, clock: Clock, authent
       const page = CursorQuerySchema.parse(req.query);
       const position = page.cursor ? decodeCursor(page.cursor) : undefined;
       const result = await withTransaction(prisma, async (tx) => {
-        const referral = await tx.referral.findFirst({ where: { id, screeningCase: { is: caseVisibility({ userId: req.user!.id, role: req.user!.role, providerId: req.user!.providerId }, clock.now()) } }, select: { id: true, caseId: true, fromProviderId: true, toProviderId: true } });
+        const referral = await tx.referral.findFirst({ where: { id, screeningCase: { is: caseVisibility({ userId: req.user!.id, role: req.user!.role, providerId: req.user!.providerId }, clock.now()) } }, select: { toProvider: { select: { name: true, nameAr: true } } } });
         if (!referral) throw AppError.notFound('Referral not found.');
         const rows = await tx.appointment.findMany({ where: { referralId: id, ...(position ? { OR: [{ createdAt: { lt: position.createdAt } }, { createdAt: position.createdAt, id: { lt: position.id } }] } : {}) }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: page.limit + 1 });
         await record(tx, { actorType: ActorType.USER, actorId: req.user!.id, action: 'APPOINTMENT_LIST_READ', entityType: 'Referral', entityId: id }, clock);
-        return rows;
+        return { rows, provider: referral.toProvider };
       });
       if (req.user!.role === 'PATIENT') {
-        const selected = result.slice(0, page.limit);
+        const selected = result.rows.slice(0, page.limit);
         const last = selected.at(-1);
         res.json(makeCursorPageSchema(AppointmentPatientSchema).parse({
-          items: selected.map(projectPatientAppointment),
-          nextCursor: result.length > page.limit && last ? encodeCursor(last.createdAt, last.id) : null,
+          items: selected.map((row) => projectPatientAppointment(row, result.provider)),
+          nextCursor: result.rows.length > page.limit && last ? encodeCursor(last.createdAt, last.id) : null,
           updatedAt: clock.now().toISOString(),
         }));
         return;
       }
-      res.status(200).json(pageResponse(result, page.limit, clock.now(), AppointmentDtoSchema));
+      res.status(200).json(pageResponse(result.rows, page.limit, clock.now(), AppointmentDtoSchema));
     } catch (error) { next(error); }
   });
   router.post('/:id/reject', requireRole('DOCTOR', 'COORDINATOR'), validateBody(RejectReferralRequestSchema), async (req, res, next) => {

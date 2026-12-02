@@ -1,5 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
-import { LoginRequestSchema } from '@careloop/shared';
+import { LoginRequestSchema, type UserSession } from '@careloop/shared';
 import { validateBody } from '../../middleware/validate/validateRequest';
 import { AUTH_COOKIE_NAME } from '../../middleware/auth/authMiddleware';
 import type { AuthService } from './authService';
@@ -37,7 +37,7 @@ export function createAuthRouter(
           path: '/',
         });
 
-        res.status(200).json({ user });
+        res.status(200).json({ user: sessionResponse(user) });
       } catch (err) {
         next(err);
       }
@@ -73,10 +73,17 @@ export function createAuthRouter(
     '/me',
     authMiddleware,
     (req: Request, res: Response) => {
-      res.status(200).json({ user: req.user });
+      res.status(200).json({ user: sessionResponse(req.user!) });
     },
   );
 
   return router;
 }
 
+
+
+function sessionResponse(user: UserSession) {
+  if (user.role !== 'PATIENT') return user;
+  const { id, email, name, role, language } = user;
+  return { id, email, name, role, language };
+}

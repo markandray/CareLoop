@@ -62,10 +62,10 @@ after(async () => {
 });
 
 test('demo seed creates the requested cases in each workflow state', async () => {
-  assert.equal(caseIds.length, 14);
+  assert.equal(caseIds.length, 15);
   const rows = await prisma.screeningCase.findMany({ where: { id: { in: caseIds } }, select: { state: true } });
   const counts = Object.fromEntries(['NEW', 'CLINICIAN_REVIEWED', 'CONFIRMATION_PENDING', 'REFERRAL_PENDING', 'REFERRAL_ACCEPTED', 'APPOINTMENT_SCHEDULED', 'CARE_STARTED', 'CLOSED'].map((state) => [state, rows.filter((row) => row.state === state).length]));
-  assert.deepEqual(counts, { NEW: 2, CLINICIAN_REVIEWED: 3, CONFIRMATION_PENDING: 1, REFERRAL_PENDING: 2, REFERRAL_ACCEPTED: 1, APPOINTMENT_SCHEDULED: 2, CARE_STARTED: 1, CLOSED: 2 });
+  assert.deepEqual(counts, { NEW: 3, CLINICIAN_REVIEWED: 3, CONFIRMATION_PENDING: 1, REFERRAL_PENDING: 2, REFERRAL_ACCEPTED: 1, APPOINTMENT_SCHEDULED: 2, CARE_STARTED: 1, CLOSED: 2 });
 });
 
 test('each demo case starts with CASE_CREATED and follows allowed state-machine transitions', async () => {
@@ -126,10 +126,111 @@ test('demo seed refuses a second run and points to demo:reset', async () => {
   assert.match(output, /demo:reset/);
 });
 
-test('demo seed prints the stuck case identifier and a fourteen-case summary', () => {
+test('demo seed prints the stuck case identifier and a fifteen-case summary', () => {
   assert.match(seedOutput, new RegExp(`STUCK_DEMO_CASE_ID=${stuckId}`));
   assert.match(seedOutput, /caseId/);
   assert.match(seedOutput, /STUCK_DEMO_CASE_ID=/);
+});
+
+async function portalGet(account: string, path: string) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { email: account + '@careloop.local' } });
+  const token = jwt.sign({ userId: user.id, role: user.role }, secret, { expiresIn: '1h' });
+  const response = await fetch(`${apiUrl}/api/v1${path}`, { headers: { Cookie: `${AUTH_COOKIE_NAME}=${token}` } });
+  assert.equal(response.status, 200, `${account} GET ${path}`);
+  return await response.json();
+}
+
+function assertNoKeys(value: unknown, forbidden: RegExp, path: string): void {
+  if (value === null || typeof value !== 'object') return;
+  for (const [key, child] of Object.entries(value)) {
+    assert.doesNotMatch(key, forbidden, `${path}.${key}`);
+    assertNoKeys(child, forbidden, `${path}.${key}`);
+  }
+}
+
+test('patient HTTP responses recursively omit staff-only fields', async () => {
+  const scheduled = await prisma.referral.findFirstOrThrow({ where: { caseId: caseIds[8]! } });
+  const forbidden = /^(?:owner.*|queue.*|dueAt|escalat.*|attention.*|intake.*|reviewDraft.*|resultCategory.*|preliminarySummary|actor.*|payload|.*providerId|approvedBy|clinicallyReviewed)$/i;
+  for (const path of [
+    '/auth/me', '/cases', `/cases/${caseIds[8]}`, `/cases/${caseIds[8]}/events`,
+    '/notifications', `/cases/${caseIds[8]}/explanations`, `/cases/${caseIds[8]}/referrals`,
+    `/referrals/${scheduled.id}/appointments`, '/providers?limit=1', '/patients/me/consents',
+  ]) {
+    const response = await portalGet('patient.en', path);
+    if ('items' in response) assert.ok(response.items.length, path);
+    assertNoKeys(response, forbidden, path);
+    if (path.startsWith('/providers')) {
+      const cursor = JSON.parse(Buffer.from(response.nextCursor, 'base64url').toString());
+      assert.deepEqual(Object.keys(cursor), ['name']);
+    }
+  }
+});
+
+test('every role receives structured explanation sections without the legacy review key', async () => {
+  // Simulate the old persisted payload, including its obsolete metadata.
+  const legacy = await prisma.explanationDraft.findFirstOrThrow({ where: { caseId: caseIds[8]!, language: 'EN' } });
+  const output = JSON.parse(legacy.text);
+  const retiredKey = ['clinically', 'Reviewed'].join('');
+  await prisma.explanationDraft.update({ where: { id: legacy.id }, data: { text: JSON.stringify({ ...output, [retiredKey]: false }) } });
+  try {
+    for (const account of ['patient.en', 'doctor.screening', 'coordinator.screening', 'admin']) {
+      const response = await portalGet(account, `/cases/${caseIds[8]}/explanations`);
+      assert.equal(response.items.length, 2);
+      for (const item of response.items) {
+        assertNoKeys(item, new RegExp(`^(${retiredKey}|text)$`), account);
+        assert.deepEqual(Object.keys(item.sections).sort(), ['contactClinic', 'limitations', 'meaningAndDiagnosis', 'nextStep', 'resultMeaning']);
+        for (const section of Object.values(item.sections)) assert.ok(typeof section === 'string' && section.length > 0);
+        assert.equal(item.reviewNotice, item.language === 'AR' ? 'UNREVIEWED_TRANSLATION' : 'NONE');
+      }
+      assertNoKeys(await portalGet(account, `/cases/${caseIds[8]}`), new RegExp(`^${retiredKey}$`), account);
+    }
+  } finally {
+    await prisma.explanationDraft.update({ where: { id: legacy.id }, data: { text: legacy.text } });
+  }
+});
+
+test('Arabic names appear in provider directory, case and referral summaries', async () => {
+  const expected = {
+    'Abu Dhabi Prevention Screening Centre': 'مركز أبوظبي للفحص الوقائي',
+    'Sheikh Khalifa Hospital': 'مستشفى الشيخ خليفة',
+    'Al Bateen Community Health Clinic': 'عيادة البطين للصحة المجتمعية',
+  };
+  for (const account of ['patient.en', 'admin']) {
+    const page = await portalGet(account, '/providers?limit=100');
+    for (const [name, nameAr] of Object.entries(expected)) {
+      assert.equal(page.items.find((item: { name: string }) => item.name === name)?.nameAr, nameAr);
+    }
+  }
+  const detail = await portalGet('patient.en', `/cases/${caseIds[5]}`);
+  assert.deepEqual(detail.referrals[0].toProvider, { name: 'Sheikh Khalifa Hospital', nameAr: expected['Sheikh Khalifa Hospital'] });
+  const referrals = await portalGet('patient.en', `/cases/${caseIds[5]}/referrals`);
+  assert.deepEqual(referrals.items[0].toProvider, detail.referrals[0].toProvider);
+});
+
+test('demo portal accounts own exactly the specified cases and have unread notifications and approved explanations', async () => {
+  for (const [account, expected] of [
+    ['patient.en', [caseIds[5]!, caseIds[8]!, caseIds[11]!]],
+    ['patient.ar', [caseIds[1]!, caseIds[3]!, caseIds[10]!]],
+  ] as const) {
+    const cases = await portalGet(account, '/cases');
+    assert.deepEqual(cases.items.map((item: { id: string }) => item.id).sort(), [...expected].sort());
+    const notifications = await portalGet(account, '/notifications');
+    assert.ok(notifications.items.some((item: { sentAt: string | null; acknowledgedAt: string | null }) => item.sentAt && !item.acknowledgedAt));
+    const explanationCase = expected[1];
+    assert.equal((await portalGet(account, `/cases/${explanationCase}`)).understandingConfirmedAt, null);
+    assert.ok((await portalGet(account, `/cases/${explanationCase}/explanations`)).items.some((item: { status: string }) => item.status === 'APPROVED'));
+  }
+  for (const [id, draftCode] of [[caseIds[1]!, 'FOLLOW_UP_NEEDED'], [caseIds[14]!, null]] as const) {
+    const row = await prisma.screeningCase.findUniqueOrThrow({ where: { id }, include: { explanations: true } });
+    assert.equal(row.state, 'NEW');
+    assert.equal(row.reviewDraftResultCategoryCode, draftCode);
+    assert.equal(row.explanations.length, 0);
+  }
+  const scheduled = await prisma.screeningCase.findUniqueOrThrow({ where: { id: caseIds[8]! } });
+  assert.equal(scheduled.state, 'APPOINTMENT_SCHEDULED');
+  const closed = await prisma.screeningCase.findUniqueOrThrow({ where: { id: caseIds[11]! } });
+  assert.equal(closed.state, 'CLOSED');
+  assert.equal(closed.closureReason, 'COMPLETED_CARE');
 });
 
 test('stuck demo case reaches MEDIUM at 25 hours, HIGH at 72 hours, and LEVEL_3 at 96 hours', async () => {

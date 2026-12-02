@@ -66,7 +66,7 @@ export const UserSessionSchema = StrictObject({
   email: z.string().email(),
   name: z.string(),
   role: RoleSchema,
-  providerId: UuidSchema.nullable(),
+  providerId: UuidSchema.nullable().default(null),
   language: LanguageSchema,
 });
 export type UserSession = z.infer<typeof UserSessionSchema>;
@@ -118,6 +118,7 @@ export const CaseOwnerSchema = z.discriminatedUnion('kind', [
 export type CaseOwner = z.infer<typeof CaseOwnerSchema>;
 
 export const ProviderNameSchema = StrictObject({ name: z.string(), nameAr: z.string().nullable() });
+export type ProviderName = z.infer<typeof ProviderNameSchema>;
 export const ProviderNameCursorPageSchema = makeCursorPageSchema(ProviderNameSchema);
 export type ProviderNameCursorPage = z.infer<typeof ProviderNameCursorPageSchema>;
 
@@ -280,12 +281,17 @@ export const ReferralPatientSchema = StrictObject({
   status: ReferralStatusSchema,
 });
 
+export type ReferralPatient = z.infer<typeof ReferralPatientSchema>;
+
 export const AppointmentPatientSchema = StrictObject({
   id: UuidSchema,
+  provider: ProviderNameSchema,
   scheduledAt: UtcTimestampSchema,
   status: AppointmentStatusSchema,
   location: z.string().nullable(),
 });
+
+export type AppointmentPatient = z.infer<typeof AppointmentPatientSchema>;
 
 export const CaseDetailPatientSchema = CaseListItemPatientSchema.extend({
   approvedExplanation: ExplanationDtoSchema.nullable(),

@@ -73,7 +73,8 @@ test('patient grants consent, and listing returns it', async () => {
   const response = await grant(patient, receivingProviderId);
   assert.equal(response.status, 201);
   const { consent } = await json<{ consent: ConsentDto }>(response);
-  assert.equal(consent.providerId, receivingProviderId);
+  const provider = await prisma.provider.findUniqueOrThrow({ where: { id: receivingProviderId } });
+  assert.deepEqual(consent.provider, { name: provider.name, nameAr: provider.nameAr });
   assert.equal(consent.scope, 'CROSS_PROVIDER_REFERRAL');
   assert.equal(consent.grantedAt, now.toISOString());
   assert.equal(consent.revokedAt, null);
@@ -219,13 +220,13 @@ test('GET /providers returns the directory with the cursor contract', async () =
     assert.equal(response.status, 200);
     const page = await json<{ items: Array<Record<string, unknown>>; nextCursor: string | null; updatedAt: string }>(response);
     assert.equal(page.items.length, 1);
-    assert.deepEqual(Object.keys(page.items[0]!).sort(), ['id', 'name', 'type']);
+    assert.deepEqual(Object.keys(page.items[0]!).sort(), role === patient ? ['name', 'nameAr'] : ['id', 'name', 'nameAr', 'type']);
     assert.equal(typeof page.updatedAt, 'string');
     assert.equal(typeof page.nextCursor, 'string');
     const next = await request(role, `/providers?limit=1&cursor=${encodeURIComponent(page.nextCursor!)}`);
     assert.equal(next.status, 200);
-    const nextPage = await json<{ items: Array<{ id: string }> }>(next);
-    assert.notEqual(nextPage.items[0]?.id, page.items[0]?.id);
+    const nextPage = await json<{ items: Array<{ name: string }> }>(next);
+    assert.notEqual(nextPage.items[0]?.name, page.items[0]?.name);
   }
 });
 

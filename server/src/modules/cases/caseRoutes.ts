@@ -203,9 +203,12 @@ export function createCaseRouter(
         const currentHash = fields ? hashExplanationInput(fields) : null;
         const all = await tx.explanationDraft.findMany({ where: { caseId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
         const staffDoctor = req.user?.role === 'DOCTOR' && req.user.providerId === row.originProviderId;
-        const visible = staffDoctor ? all : all.filter((item) => item.status === 'APPROVED' && item.inputHash === currentHash);
+        const current = (item: (typeof all)[number]) => currentHash === null
+          ? item.status === 'APPROVED'
+          : item.inputHash === currentHash;
+        const visible = staffDoctor ? all : all.filter((item) => item.status === 'APPROVED' && current(item));
         await record(tx, { actorType: ActorType.USER, actorId: req.user!.id, action: 'EXPLANATIONS_READ', entityType: 'ScreeningCase', entityId: caseId }, clock);
-        return visible.map((item) => projectExplanation(item, item.inputHash === currentHash));
+        return visible.map((item) => projectExplanation(item, current(item)));
       });
       res.status(200).json({ items: result });
     } catch (error) { next(error); }
@@ -399,8 +402,10 @@ export function createCaseRouter(
       if (req.user!.role === 'PATIENT') {
         res.status(200).json(makeCursorPageSchema(ReferralPatientSchema).parse({ ...pagination, items: rows.map(projectPatientReferral) }));
       } else {
-        const items = rows.map(({ toProvider: _provider, ...row }) => ReferralDtoSchema.parse({
-          ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), respondedAt: row.respondedAt?.toISOString() ?? null,
+        const items = rows.map((row) => ReferralDtoSchema.parse({
+          id: row.id, caseId: row.caseId, fromProviderId: row.fromProviderId, toProviderId: row.toProviderId,
+          status: row.status, reason: row.reason, rejectionReason: row.rejectionReason,
+          createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), respondedAt: row.respondedAt?.toISOString() ?? null,
         }));
         res.status(200).json(makeCursorPageSchema(ReferralDtoSchema).parse({ ...pagination, items }));
       }

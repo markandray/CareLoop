@@ -306,9 +306,13 @@ describe('T-205a attention HTTP and database behavior', () => {
     assert.ok((await getAttention('DOCTOR_A', item.id)).reasons.some((reason) => reason.code === 'REJECTED_REFERRAL_NOT_REASSIGNED'));
   });
 
-  test('closed case is absent from the attention queue', async () => {
+  test('closed case returns zero attention and is absent from the queue', async () => {
     const item = await makeCase({ providerId: providerA, state: 'CLOSED' });
-    assert.equal((await api('ADMIN', 'GET', `/cases/${item.id}/attention`)).status, 404);
+    const result = await getAttention('DOCTOR_A', item.id);
+    assert.equal(result.attentionLevel, 'LOW');
+    assert.equal(result.score, 0);
+    assert.deepEqual(result.reasons, []);
+    assert.equal(result.suggestedAction, 'No action needed.');
     assert.ok(!(await getList('ADMIN', providerA)).some((row) => row.caseId === item.id));
   });
 

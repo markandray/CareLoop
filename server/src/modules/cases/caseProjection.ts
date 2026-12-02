@@ -14,6 +14,7 @@ import {
   CaseDetailDoctorSchema,
   CaseDetailPatientSchema,
   type CaseListItemPatient,
+  type ProviderName,
   CaseEventDtoPatientSchema,
   type PatientEventLabelKey,
   CaseEventDtoStaffSchema,
@@ -179,7 +180,7 @@ export function projectCaseForActor(
         ...projectPatientCaseListItem(row),
         approvedExplanation,
         referrals: row.referrals.map(projectPatientReferral),
-        appointments: row.referrals.flatMap((referral) => referral.appointments.map(projectPatientAppointment)),
+        appointments: row.referrals.flatMap((referral) => referral.appointments.map((appointment) => projectPatientAppointment(appointment, referral.toProvider))),
         events: row.events.flatMap((event) => {
           const projected = projectPatientCaseEvent(event, row.state, row.closureReason);
           return projected ? [projected] : [];
@@ -293,8 +294,11 @@ export function projectPatientReferral(row: { id: string; toProvider: { name: st
   return { id: row.id, toProvider: { name: row.toProvider.name, nameAr: row.toProvider.nameAr }, status: row.status };
 }
 
-export function projectPatientAppointment(row: CaseProjectionRecord['referrals'][number]['appointments'][number]) {
-  return { id: row.id, scheduledAt: row.scheduledAt.toISOString(), status: row.status, location: row.location };
+export function projectPatientAppointment(
+  row: CaseProjectionRecord['referrals'][number]['appointments'][number],
+  { name, nameAr }: ProviderName,
+) {
+  return { id: row.id, provider: { name, nameAr }, scheduledAt: row.scheduledAt.toISOString(), status: row.status, location: row.location };
 }
 
 export function projectCaseListItem(row: CaseListProjectionRecord, attention?: { level: 'LOW' | 'MEDIUM' | 'HIGH'; score: number }): CaseListItem {

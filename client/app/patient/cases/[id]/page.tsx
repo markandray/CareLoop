@@ -20,7 +20,6 @@ import { RoleGuard } from '../../../../lib/session';
 import { useT } from '../../../../lib/i18n/context';
 import { ShellLayout } from '../../../../components/ShellLayout';
 import { ExplanationView } from '../../../../components/ExplanationView';
-import { ReviewNoticeBanner } from '../../../../components/ReviewNoticeBanner';
 import { Card, EmptyState, ErrorBanner, Spinner } from '../../../../components/ui';
 import { canConfirmUnderstanding, canDeclineCare, formatPatientDateTime, getPatientErrorMessageKey, getPatientProgress, isDeclineReasonValid, type PatientProgressStep } from '../../../../lib/patient-portal';
 
@@ -113,7 +112,8 @@ function PatientCaseDetail() {
   }, [caseId]);
 
   const explanationLanguage = language === 'AR' ? 'AR' : 'EN';
-  const explanation = explanations?.items.find((item) => item.language === explanationLanguage && item.status === 'APPROVED' && item.current);
+  const explanation = explanations?.items.find((item) => item.language === explanationLanguage && item.status === 'APPROVED' && item.current)
+    ?? detail?.approvedExplanation;
   const progress = detail ? getPatientProgress(detail.state, detail.closureReason) : null;
   const activeReferral = detail?.referrals.find((item) => item.status === 'PENDING' || item.status === 'ACCEPTED')
     ?? detail?.referrals[0];
@@ -173,7 +173,7 @@ function PatientCaseDetail() {
           <>
             <header>
               <p className="mt-2 inline-flex rounded-full border border-slate-300 bg-white px-3 py-1 text-sm font-semibold text-slate-800">{progress?.closureLabel ? t(progress.closureLabel as never) : t(`patient_status_${detail.state}`)}</p>
-              <p className="mt-2 text-sm text-slate-700">{progress?.closureLabel ? t(`patient_closureDescription_${detail.closureReason}` as never) : t(`patient_description_${detail.state}` as never)}</p>
+              <p className="mt-2 text-sm text-slate-700">{progress?.closureLabel ? t(`patient_closureDescription_${detail.closureReason ?? 'unknown'}`) : t(`patient_description_${detail.state}` as never)}</p>
             </header>
 
             <Card title={t('patient_progressTitle')} headingLevel={2}>
@@ -235,7 +235,7 @@ function PatientCaseDetail() {
             {(activeReferral || appointment) && (
               <Card title={t('patient_visitDetails')} headingLevel={2}>
                 {activeReferral && <div className="mb-4"><h3 className="text-sm font-semibold text-slate-900">{t('patient_referralProvider')}</h3><p className="mt-1 text-sm text-slate-700">{language === 'AR' ? activeReferral.toProvider.nameAr ?? activeReferral.toProvider.name : activeReferral.toProvider.name}</p><p className="text-sm text-slate-600">{t(`patient_referralStatus_${activeReferral.status}` as never)}</p></div>}
-                {appointment && <div><h3 className="text-sm font-semibold text-slate-900">{t('patient_appointment')}</h3><p className="mt-1 text-sm text-slate-700">{formatPatientDateTime(appointment.scheduledAt, language)}</p>{activeReferral && <p className="text-sm text-slate-700">{language === 'AR' ? activeReferral.toProvider.nameAr ?? activeReferral.toProvider.name : activeReferral.toProvider.name}</p>}{appointment.location && <p className="text-sm text-slate-700">{appointment.location}</p>}<p className="text-sm text-slate-600">{t(`patient_appointmentStatus_${appointment.status}` as never)}</p></div>}
+                {appointment && <div><h3 className="text-sm font-semibold text-slate-900">{t('patient_appointment')}</h3><p className="mt-1 text-sm text-slate-700">{formatPatientDateTime(appointment.scheduledAt, language)}</p><p className="text-sm text-slate-700">{language === 'AR' ? appointment.provider.nameAr ?? appointment.provider.name : appointment.provider.name}</p>{appointment.location && <p className="text-sm text-slate-700">{appointment.location}</p>}<p className="text-sm text-slate-600">{t(`patient_appointmentStatus_${appointment.status}` as never)}</p></div>}
               </Card>
             )}
 
