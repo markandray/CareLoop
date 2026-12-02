@@ -75,7 +75,7 @@ describe('template explanations', () => {
 
   it('flags Arabic output as not clinically reviewed', () => {
     const output = provider.generate(fields, 'AR');
-    expect(output.clinicallyReviewed).toBe(false);
+    expect(output.reviewNotice).toBe('UNREVIEWED_TRANSLATION');
     expect(output.notTranslatedNote).toBe(fixedSentences.AR.notTranslatedNote);
   });
 
@@ -94,7 +94,7 @@ describe('template explanations', () => {
   it('keeps body text unchanged when only doctorNote changes', () => {
     const first = provider.generate(fields, 'EN');
     const second = provider.generate({ ...fields, doctorNote: 'A clinician note.' }, 'EN');
-    expect({ ...first.sections, doctorNote: null }).toEqual({ ...second.sections, doctorNote: null });
+    expect(first.sections).toEqual(second.sections);
     expect(first.inputHash).not.toBe(second.inputHash);
   });
 });

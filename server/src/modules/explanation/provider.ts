@@ -27,17 +27,17 @@ export class TemplateExplanationProvider implements ExplanationProvider {
     const nextStep = nextSteps[fields.nextStepCode as keyof typeof nextSteps]?.[lang];
     if (!resultMeaning || !nextStep) throw new Error('Unknown explanation catalog code.');
     const output = {
-      language: lang,
+      language,
       sections: {
         resultMeaning,
         nextStep,
         meaningAndDiagnosis: fixedSentences[lang].meaningAndDiagnosis,
         contactClinic: fixedSentences[lang].contactClinic,
         limitations: fixedSentences[lang].limitations,
-        doctorNote: fields.doctorNote ?? null,
       },
       disclaimer: fixedSentences[lang].disclaimer,
-      clinicallyReviewed: false,
+      doctorNote: fields.doctorNote ?? null,
+      reviewNotice: lang === 'AR' ? 'UNREVIEWED_TRANSLATION' : 'NONE',
       ...(lang === 'AR' ? { notTranslatedNote: fixedSentences.AR.notTranslatedNote } : {}),
       inputHash: hashExplanationInput(fields),
     };

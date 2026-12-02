@@ -458,7 +458,7 @@ test('patient projection never includes a DRAFT explanation', async () => {
   const { projectCaseForActor } = await import('../src/modules/cases/caseProjection');
   const dto = projectCaseForActor(row, actor(patientAUserId, 'PATIENT', null));
   assert.equal(dto.approvedExplanation?.status, 'APPROVED');
-  assert.equal(dto.approvedExplanation?.text, 'Approved patient-safe explanation.');
+  assert.equal(dto.approvedExplanation?.sections.resultMeaning, 'Approved patient-safe explanation.');
   assert.equal(JSON.stringify(dto).includes('DRAFT ONLY SECRET'), false);
 });
 
@@ -479,9 +479,8 @@ test('patient case detail separates a safe clinician note from explanation text'
   const { projectCaseForActor } = await import('../src/modules/cases/caseProjection');
   const dto = projectCaseForActor(row, actor(patientAUserId, 'PATIENT', null));
   assert.ok(dto.approvedExplanation);
-  assert.equal(dto.approvedExplanation.text.includes('Please discuss the next step.'), false);
-  assert.equal(dto.approvedExplanation.doctorNoteSection?.label, 'Not translated');
-  assert.equal(dto.approvedExplanation.doctorNoteSection?.text, 'Please discuss the next step.');
+  assert.equal(JSON.stringify(dto.approvedExplanation.sections).includes('Please discuss the next step.'), false);
+  assert.equal(dto.approvedExplanation.doctorNote, 'Please discuss the next step.');
 });
 
 test('patient case detail suppresses clinician notes containing digits or denylist terms', async () => {
@@ -501,8 +500,8 @@ test('patient case detail suppresses clinician notes containing digits or denyli
   const { projectCaseForActor } = await import('../src/modules/cases/caseProjection');
   const dto = projectCaseForActor(row, actor(patientAUserId, 'PATIENT', null));
   assert.ok(dto.approvedExplanation);
-  assert.equal(dto.approvedExplanation.text.includes('Call 2 about aspirin.'), false);
-  assert.equal(dto.approvedExplanation.doctorNoteSection, null);
+  assert.equal(JSON.stringify(dto.approvedExplanation.sections).includes('Call 2 about aspirin.'), false);
+  assert.equal(dto.approvedExplanation.doctorNote, null);
 });
 
 async function createUser(role: Role, name: string, providerId: string | null) {

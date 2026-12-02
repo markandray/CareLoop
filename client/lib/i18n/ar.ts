@@ -1,6 +1,12 @@
 import type { Translations } from './en';
 
 export const ar: Translations = {
+  explanation_resultMeaning: 'ماذا تعني نتيجتك',
+  explanation_nextStep: 'الخطوة التالية',
+  explanation_meaningAndDiagnosis: 'المعنى والتشخيص',
+  explanation_contactClinic: 'التواصل مع العيادة',
+  explanation_limitations: 'القيود',
+  explanation_doctorNote: 'ملاحظة الطبيب',
   // App
   appName: 'كيرلوب (CareLoop)',
   tagline: 'منصة تنسيق المسار من الفحص إلى الرعاية',

@@ -5,7 +5,7 @@ import {
   type ClosureReason,
   type Language,
 } from '@prisma/client';
-import { isSafePatientDoctorNote } from '../explanation/validator';
+import { projectExplanation } from '../explanation/explanationProjection';
 import { ReviewDraftFieldsSchema } from '@careloop/shared';
 import { hashExplanationInput } from '../explanation/provider';
 import {
@@ -157,12 +157,13 @@ export function projectCaseForActor(
   attention?: { level: 'LOW' | 'MEDIUM' | 'HIGH'; score: number },
 ): CaseDetailProjection {
   const base = caseIdentity(row);
+  const draftHash = currentDraftHash(row);
   const referrals = row.referrals.map((referral) => referralSummary(referral));
   const appointments = row.referrals.flatMap((referral) =>
     referral.appointments.map((appointment) => appointmentSummary(appointment)),
   );
   const approvedExplanations = row.explanations.filter(
-    (explanation) => explanation.status === 'APPROVED',
+    (explanation) => explanation.status === 'APPROVED' && (draftHash === null || explanation.inputHash === draftHash),
   );
 
   switch (actor.role) {
@@ -172,7 +173,7 @@ export function projectCaseForActor(
         latestExplanationFor(approvedExplanations, language) ??
         latestExplanationFor(approvedExplanations, 'EN') ??
         (approvedExplanations[0]
-          ? explanationDto(approvedExplanations[0])
+          ? projectExplanation(approvedExplanations[0])
           : null);
       return CaseDetailPatientSchema.parse({
         ...projectPatientCaseListItem(row),
@@ -200,7 +201,7 @@ export function projectCaseForActor(
         ...(attention ? { attention } : {}),
         referrals,
         appointments,
-        explanations: row.explanations.map(explanationDto),
+        explanations: row.explanations.map((item) => projectExplanation(item, item.inputHash === draftHash)),
         events: row.events.map(projectStaffCaseEvent),
       });
     case 'COORDINATOR': {
@@ -208,7 +209,7 @@ export function projectCaseForActor(
         latestExplanationFor(approvedExplanations, row.patient.preferredLanguage) ??
         latestExplanationFor(approvedExplanations, 'EN') ??
         (approvedExplanations[0]
-          ? explanationDto(approvedExplanations[0])
+          ? projectExplanation(approvedExplanations[0])
           : null);
       return CaseDetailCoordinatorSchema.parse({
         ...base,
@@ -241,31 +242,36 @@ export function projectCaseForActor(
         ...(attention ? { attention } : {}),
         referrals,
         appointments,
-        explanations: row.explanations.map(explanationDto),
+        explanations: row.explanations.map((item) => projectExplanation(item, item.inputHash === draftHash)),
         events: row.events.map(projectStaffCaseEvent),
       });
     }
   }
 }
 
-function fullStaffFields(row: CaseProjectionRecord) {
-  const intake = row.evidence[0]?.details;
-  const raw = intake && typeof intake === 'object' && !Array.isArray(intake) ? intake as Record<string, unknown> : {};
+function currentDraftHash(row: CaseProjectionRecord) {
   const draft = ReviewDraftFieldsSchema.safeParse({
     resultCategoryCode: row.reviewDraftResultCategoryCode, nextStepCode: row.reviewDraftNextStepCode,
     urgencyLabel: row.reviewDraftUrgencyLabel, route: row.reviewRoute,
     ...(row.reviewDraftDoctorNote !== null ? { doctorNote: row.reviewDraftDoctorNote } : {}),
   });
   const draftHash = draft.success ? hashExplanationInput(draft.data) : null;
+  return draftHash;
+}
+
+function fullStaffFields(row: CaseProjectionRecord) {
+  const intake = row.evidence[0]?.details;
+  const raw = intake && typeof intake === 'object' && !Array.isArray(intake) ? intake as Record<string, unknown> : {};
+  const draftHash = currentDraftHash(row);
   const current = row.explanations.filter((item) => item.inputHash === draftHash && draftHash !== null);
   const approvedEN = current.some((item) => item.language === 'EN' && item.status === 'APPROVED');
   const approvedAR = current.some((item) => item.language === 'AR' && item.status === 'APPROVED');
   return {
     view: 'FULL' as const,
     intake: { resultCategory: row.resultCategory, preliminarySummary: typeof raw.preliminarySummary === 'string' ? raw.preliminarySummary : '', recommendedAction: typeof raw.recommendedAction === 'string' ? raw.recommendedAction : '', intakeUrgency: row.intakeUrgency },
-    reviewDraft: { resultCategoryCode: row.reviewDraftResultCategoryCode, nextStepCode: row.reviewDraftNextStepCode, urgencyLabel: row.reviewDraftUrgencyLabel, route: row.reviewRoute === 'CONFIRMATION' || row.reviewRoute === 'REFERRAL' ? row.reviewRoute : null, doctorNote: row.reviewDraftDoctorNote, draftHash, complete: draft.success },
+    reviewDraft: { resultCategoryCode: row.reviewDraftResultCategoryCode, nextStepCode: row.reviewDraftNextStepCode, urgencyLabel: row.reviewDraftUrgencyLabel, route: row.reviewRoute === 'CONFIRMATION' || row.reviewRoute === 'REFERRAL' ? row.reviewRoute : null, doctorNote: row.reviewDraftDoctorNote, draftHash, complete: draftHash !== null },
     approved: { resultSummaryApproved: row.resultSummaryApproved, recommendedNextStep: row.recommendedNextStep, urgencyLabel: row.urgencyLabel },
-    reviewReadiness: { draftComplete: draft.success, explanationsGenerated: current.some((item) => item.language === 'EN') && current.some((item) => item.language === 'AR'), explanationsApprovedEN: approvedEN, explanationsApprovedAR: approvedAR, resultReviewedDispatched: row.events.some((event) => event.type === 'NOTIFICATION_SENT' && (event.payload as Record<string, unknown> | null)?.templateKey === 'result_reviewed') },
+    reviewReadiness: { draftComplete: draftHash !== null, explanationsGenerated: current.some((item) => item.language === 'EN') && current.some((item) => item.language === 'AR'), explanationsApprovedEN: approvedEN, explanationsApprovedAR: approvedAR, resultReviewedDispatched: row.events.some((event) => event.type === 'NOTIFICATION_SENT' && (event.payload as Record<string, unknown> | null)?.templateKey === 'result_reviewed') },
   };
 }
 
@@ -320,7 +326,7 @@ export function projectReferralPacket(
   const explanation =
     latestExplanationFor(approved, row.patient.preferredLanguage) ??
     latestExplanationFor(approved, 'EN') ??
-    (approved[0] ? explanationDto(approved[0]) : null);
+    (approved[0] ? projectExplanation(approved[0]) : null);
   if (!explanation) {
     throw new Error('A receiving-provider referral packet requires an approved explanation.');
   }
@@ -452,46 +458,12 @@ function appointmentSummary(
   };
 }
 
-function explanationDto(
-  explanation: CaseProjectionRecord['explanations'][number],
-) {
-  let text = explanation.text;
-  let doctorNote: string | null = null;
-  try {
-    const parsed = JSON.parse(explanation.text) as { sections?: { doctorNote?: unknown } };
-    delete (parsed as { inputHash?: unknown }).inputHash;
-    if (typeof parsed.sections?.doctorNote === 'string') {
-      doctorNote = parsed.sections.doctorNote;
-      delete parsed.sections.doctorNote;
-      text = JSON.stringify(parsed);
-    }
-  } catch {
-    // Historical rows may contain plain text rather than serialized template output.
-  }
-  return {
-    id: explanation.id,
-    language: explanation.language,
-    text,
-    source: explanation.source,
-    status: explanation.status,
-    approvedBy: explanation.approvedBy,
-    approvedAt: iso(explanation.approvedAt),
-    updatedAt: explanation.updatedAt.toISOString(),
-    inputHash: explanation.inputHash,
-    current: true,
-    reviewNotice: explanation.language === 'AR' ? 'UNREVIEWED_TRANSLATION' : 'NONE',
-    doctorNoteSection: doctorNote && isSafePatientDoctorNote(doctorNote)
-      ? { label: 'Not translated', text: doctorNote }
-      : null,
-  };
-}
-
 function latestExplanationFor(
   explanations: CaseProjectionRecord['explanations'],
   language: Language,
 ) {
   const match = explanations.find((explanation) => explanation.language === language);
-  return match ? explanationDto(match) : null;
+  return match ? projectExplanation(match) : null;
 }
 
 function jsonObject(value: Prisma.JsonValue | null): Record<string, unknown> | null {

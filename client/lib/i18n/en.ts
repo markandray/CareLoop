@@ -1,4 +1,10 @@
 export const en = {
+  explanation_resultMeaning: 'What your result means',
+  explanation_nextStep: 'Next step',
+  explanation_meaningAndDiagnosis: 'Meaning and diagnosis',
+  explanation_contactClinic: 'Contact the clinic',
+  explanation_limitations: 'Limitations',
+  explanation_doctorNote: 'Doctor’s note',
   // App
   appName: 'CareLoop',
   tagline: 'Screening-to-care coordination platform',

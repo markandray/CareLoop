@@ -19,6 +19,7 @@ import { ApiError, apiFetch } from '../../../../lib/api';
 import { RoleGuard } from '../../../../lib/session';
 import { useT } from '../../../../lib/i18n/context';
 import { ShellLayout } from '../../../../components/ShellLayout';
+import { ExplanationView } from '../../../../components/ExplanationView';
 import { ReviewNoticeBanner } from '../../../../components/ReviewNoticeBanner';
 import { Card, EmptyState, ErrorBanner, Spinner } from '../../../../components/ui';
 import { canConfirmUnderstanding, canDeclineCare, formatPatientDateTime, getPatientErrorMessageKey, getPatientProgress, isDeclineReasonValid, type PatientProgressStep } from '../../../../lib/patient-portal';
@@ -218,14 +219,7 @@ function PatientCaseDetail() {
             <Card title={t('patient_explanationTitle')} headingLevel={2}>
               {explanation ? (
                 <div className="space-y-4">
-                  {explanation.reviewNotice === 'UNREVIEWED_TRANSLATION' && <ReviewNoticeBanner forceShow />}
-                  <div className="whitespace-pre-line text-sm leading-6 text-slate-800">{explanation.text}</div>
-                  {explanation.doctorNoteSection && (
-                    <aside className="rounded-lg border border-slate-300 bg-slate-50 p-4" aria-label={t('patient_noteNotTranslated')}>
-                      <h3 className="text-sm font-semibold text-slate-900">{t('patient_noteNotTranslated')}</h3>
-                      <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{explanation.doctorNoteSection.text}</p>
-                    </aside>
-                  )}
+                  <ExplanationView explanation={explanation} />
                   <div className="space-y-3 border-t border-slate-100 pt-4">
                     <p className="text-sm text-slate-700">{t('patient_understandingHelp')}</p>
                     {detail.understandingConfirmedAt ? (

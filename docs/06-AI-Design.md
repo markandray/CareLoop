@@ -20,7 +20,7 @@ Resolution is an audited human action. A scoped coordinator or doctor can clear 
 
 ## Deterministic explanation catalog
 
-Patient-facing explanations use a small, version-controlled bilingual catalog. Stable result-category and next-step codes select short English or Arabic sentences; fixed catalog text supplies the meaning, clinic-contact, limitation, and disclaimer sections. This keeps wording reviewable, predictable, and usable without a network service or API key. Catalog text is deliberately generic and does not name diseases, medicines, doses, or numeric thresholds. Arabic output is marked `clinicallyReviewed: false` and carries a visible note that it has not been clinically reviewed.
+Patient-facing explanations use a small, version-controlled bilingual catalog. Stable result-category and next-step codes select short English or Arabic sentences; fixed catalog text supplies the meaning, clinic-contact, limitation, and disclaimer sections. This keeps wording reviewable, predictable, and usable without a network service or API key. Catalog text is deliberately generic and does not name diseases, medicines, doses, or numeric thresholds. Arabic output is marked `reviewNotice: UNREVIEWED_TRANSLATION` and carries a visible note that it has not been clinically reviewed.
 
 The only provider in this task is `TemplateExplanationProvider`. It returns byte-identical JSON for identical structured fields and language. A SHA-256 hash is computed from canonical JSON with explicit field ordering, including the optional doctor note. The note is retained only in its dedicated `doctorNote` section; it does not alter any explanatory body sentence.
 

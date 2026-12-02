@@ -13,7 +13,6 @@ import {
   DelayReasonSchema,
   EscalationLevelSchema,
   EvidenceKindSchema,
-  ExplanationSourceSchema,
   ExplanationStatusSchema,
   FollowUpStatusSchema,
   LanguageSchema,
@@ -162,7 +161,6 @@ export const ExplanationSectionsSchema = StrictObject({
   meaningAndDiagnosis: z.string(),
   contactClinic: z.string(),
   limitations: z.string(),
-  doctorNote: z.string().nullable(),
 });
 export type ExplanationSections = z.infer<typeof ExplanationSectionsSchema>;
 
@@ -170,7 +168,8 @@ export const ExplanationOutputSchema = StrictObject({
   language: LanguageSchema,
   sections: ExplanationSectionsSchema,
   disclaimer: z.string(),
-  clinicallyReviewed: z.boolean(),
+  doctorNote: z.string().nullable(),
+  reviewNotice: z.enum(['NONE', 'UNREVIEWED_TRANSLATION']),
   notTranslatedNote: z.string().optional(),
   inputHash: z.string().regex(/^[a-f0-9]{64}$/),
 });
@@ -208,21 +207,12 @@ export const CaseEventDtoStaffSchema = CaseEventSummarySchema.extend({
 }).strict();
 export type CaseEventDtoStaff = z.infer<typeof CaseEventDtoStaffSchema>;
 
-export const ExplanationDtoSchema = StrictObject({
+export const ExplanationDtoSchema = ExplanationOutputSchema.extend({
   id: UuidSchema,
-  language: LanguageSchema,
-  text: z.string(),
-  source: ExplanationSourceSchema,
   status: ExplanationStatusSchema,
-  approvedBy: UuidSchema.nullable(),
-  approvedAt: UtcTimestampSchema.nullable(),
-  updatedAt: UtcTimestampSchema,
-  inputHash: z.string().regex(/^[a-f0-9]{64}$/),
   current: z.boolean(),
-  stale: z.boolean().optional(),
-  reviewNotice: z.enum(['NONE', 'UNREVIEWED_TRANSLATION']),
-  doctorNoteSection: z.object({ label: z.literal('Not translated'), text: z.string() }).strict().nullable(),
-});
+  notTranslatedNote: z.string().nullable(),
+}).strict();
 export type ExplanationDto = z.infer<typeof ExplanationDtoSchema>;
 
 export const ReferralSummarySchema = StrictObject({

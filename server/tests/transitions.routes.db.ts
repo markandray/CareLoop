@@ -135,12 +135,12 @@ describe('T-105b transition HTTP routes', () => {
     assert.equal((await api('PATIENT', 'POST', `/notifications/${queued.id}/acknowledge`, {})).status, 200);
     const visible = await api('PATIENT', 'GET', `/cases/${caseId}/explanations`);
     assert.equal(visible.status, 200);
-    const visibleItems = (await visible.json() as { items: Array<{ id: string; text: string; doctorNoteSection: { label: string; text: string } | null }> }).items;
+    const visibleItems = (await visible.json() as { items: Array<{ id: string; sections: Record<string, string>; doctorNote: string | null }> }).items;
     assert.deepEqual(new Set(visibleItems.map((item) => item.id)), new Set([en.id, ar.id]));
     for (const item of visibleItems) {
-      assert.doesNotMatch(item.text, /\p{N}|cancer|tumou?r|aspirin|insulin|سرطان|سكري|دواء/iu);
-      assert.equal(item.doctorNoteSection?.label, 'Not translated');
-      assert.equal(item.text.includes('Please discuss the next step.'), false);
+      assert.doesNotMatch(Object.values(item.sections).join(' '), /\p{N}|cancer|tumou?r|aspirin|insulin|سرطان|سكري|دواء/iu);
+      assert.equal(item.doctorNote, 'Please discuss the next step.');
+      assert.equal(JSON.stringify(item.sections).includes('Please discuss the next step.'), false);
     }
     const readAudit = await prisma.auditLog.findFirst({ where: { action: 'EXPLANATIONS_READ', entityId: caseId, actorId: users.PATIENT.id } });
     assert.ok(readAudit);
@@ -213,9 +213,9 @@ describe('T-105b transition HTTP routes', () => {
     await api('DOCTOR', 'PUT', `/cases/${caseId}/review-draft`, { ...completeDraft(), resultCategoryCode: 'UNCLEAR_RESULT' });
     const response = await api('DOCTOR', 'GET', `/cases/${caseId}/explanations`);
     assert.equal(response.status, 200);
-    const items = (await response.json() as { items: Array<{ id: string; current: boolean; stale?: boolean }> }).items;
+    const items = (await response.json() as { items: Array<{ id: string; current: boolean }> }).items;
     assert.equal(items.length, 2);
-    assert.ok(items.every((item) => item.current === false && item.stale === true));
+    assert.ok(items.every((item) => item.current === false));
     assert.ok(items.some((item) => item.id === first.en));
     assert.ok(items.some((item) => item.id === first.ar));
   });

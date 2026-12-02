@@ -17,15 +17,15 @@ export function validateExplanation(output: ExplanationOutput, fields: ReviewDra
   if (output.inputHash !== new TemplateExplanationProvider().generate(fields, output.language).inputHash) {
     return { valid: false, reasonCode: 'INVALID_INPUT_HASH' };
   }
-  if (output.clinicallyReviewed !== false || output.language === 'AR' && !output.notTranslatedNote || output.language !== 'AR' && output.notTranslatedNote) {
+  if (output.reviewNotice !== (output.language === 'AR' ? 'UNREVIEWED_TRANSLATION' : 'NONE') || output.language === 'AR' && !output.notTranslatedNote || output.language !== 'AR' && output.notTranslatedNote) {
     return { valid: false, reasonCode: 'INVALID_METADATA' };
   }
   const textSections = [output.sections.resultMeaning, output.sections.nextStep, output.sections.meaningAndDiagnosis,
     output.sections.contactClinic, output.sections.limitations, output.disclaimer, ...(output.notTranslatedNote ? [output.notTranslatedNote] : [])];
-  if (output.sections.doctorNote !== (fields.doctorNote ?? null)) return { valid: false, reasonCode: 'DOCTOR_NOTE_LEAK' };
+  if (output.doctorNote !== (fields.doctorNote ?? null)) return { valid: false, reasonCode: 'DOCTOR_NOTE_LEAK' };
   if (fields.doctorNote && textSections.some((text) => text.includes(fields.doctorNote!))) return { valid: false, reasonCode: 'DOCTOR_NOTE_LEAK' };
-  if (textSections.some((text) => /\p{N}/u.test(text)) || output.sections.doctorNote && /\p{N}/u.test(output.sections.doctorNote)) return { valid: false, reasonCode: 'DIGIT_FOUND' };
-  if (textSections.some((text) => denylist.test(text)) || output.sections.doctorNote && denylist.test(output.sections.doctorNote)) return { valid: false, reasonCode: 'DENYLIST_TERM' };
+  if (textSections.some((text) => /\p{N}/u.test(text)) || output.doctorNote && /\p{N}/u.test(output.doctorNote)) return { valid: false, reasonCode: 'DIGIT_FOUND' };
+  if (textSections.some((text) => denylist.test(text)) || output.doctorNote && denylist.test(output.doctorNote)) return { valid: false, reasonCode: 'DENYLIST_TERM' };
   const allowed = new Set(catalogSentences(output.language as Language));
   if (textSections.some((text) => !allowed.has(text))) return { valid: false, reasonCode: 'NON_CATALOG_SENTENCE' };
   return { valid: true };

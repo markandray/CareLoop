@@ -1,3 +1,4 @@
+import { projectExplanation } from '../explanation/explanationProjection';
 import { ReferralPatientSchema } from '@careloop/shared';
 import { projectPatientReferral } from './caseProjection';
 import { Router, type NextFunction, type Request, type Response } from 'express';
@@ -51,7 +52,7 @@ import { hashExplanationInput } from '../explanation/provider';
 import { CaseState } from '@prisma/client';
 import { caseVisibility } from './caseVisibility';
 import { TemplateExplanationProvider } from '../explanation/provider';
-import { generateValidatedExplanation, isSafePatientDoctorNote } from '../explanation/validator';
+import { generateValidatedExplanation } from '../explanation/validator';
 import { nextSteps, resultCategories } from '../explanation/catalog';
 import { loadFacts } from './transitionFacts';
 import { evaluateTransition } from '../../core/stateMachine/evaluateTransition';
@@ -187,7 +188,7 @@ export function createCaseRouter(
         }
         return tx.explanationDraft.findMany({ where: { caseId, inputHash, language: { in: ['EN', 'AR'] } }, orderBy: { language: 'asc' } });
       });
-      res.status(200).json({ explanations: result.map((item) => explanationResponse(item, true, true)) });
+      res.status(200).json({ explanations: result.map((item) => projectExplanation(item, true)) });
     } catch (error) { next(error); }
   });
 
@@ -204,7 +205,7 @@ export function createCaseRouter(
         const staffDoctor = req.user?.role === 'DOCTOR' && req.user.providerId === row.originProviderId;
         const visible = staffDoctor ? all : all.filter((item) => item.status === 'APPROVED' && item.inputHash === currentHash);
         await record(tx, { actorType: ActorType.USER, actorId: req.user!.id, action: 'EXPLANATIONS_READ', entityType: 'ScreeningCase', entityId: caseId }, clock);
-        return visible.map((item) => explanationResponse(item, item.inputHash === currentHash, staffDoctor));
+        return visible.map((item) => projectExplanation(item, item.inputHash === currentHash));
       });
       res.status(200).json({ items: result });
     } catch (error) { next(error); }
@@ -226,7 +227,7 @@ export function createCaseRouter(
         const updated = await tx.explanationDraft.update({ where: { id: explanation.id }, data: { status: 'APPROVED', approvedBy: req.user!.id, approvedAt: now, updatedAt: now } });
         await appendEvent(tx, { caseId, type: CaseEventType.EXPLANATION_APPROVED, actorType: ActorType.USER, actorId: req.user!.id, payload: { explanationId: explanation.id, language: explanation.language, inputHash: explanation.inputHash } }, clock);
         await record(tx, { actorType: ActorType.USER, actorId: req.user!.id, action: 'EXPLANATION_APPROVED', entityType: 'ExplanationDraft', entityId: explanation.id }, clock);
-        return explanationResponse(updated, true, true);
+        return projectExplanation(updated, true);
       });
       res.status(200).json({ explanation: dto });
     } catch (error) { next(error); }
@@ -474,27 +475,3 @@ function draftFields(row: { reviewDraftResultCategoryCode: string | null; review
   return result.success ? result.data : null;
 }
 
-function explanationResponse(item: { id: string; language: 'EN' | 'AR' | 'OTHER'; text: string; source: 'TEMPLATE' | 'LLM'; status: 'DRAFT' | 'APPROVED'; approvedBy: string | null; approvedAt: Date | null; updatedAt: Date; inputHash: string }, current: boolean, doctor: boolean) {
-  let output: Record<string, unknown> = {};
-  try { output = JSON.parse(item.text) as Record<string, unknown>; } catch { output = { text: item.text }; }
-  const sections = typeof output.sections === 'object' && output.sections !== null ? output.sections as Record<string, unknown> : {};
-  const doctorNote = typeof sections.doctorNote === 'string' ? sections.doctorNote : null;
-  const safeSections = { ...sections };
-  delete safeSections.doctorNote;
-  delete output.inputHash;
-  return {
-    id: item.id,
-    language: item.language,
-    text: JSON.stringify({ ...output, sections: safeSections }),
-    source: item.source,
-    status: item.status,
-    approvedBy: item.approvedBy,
-    approvedAt: item.approvedAt?.toISOString() ?? null,
-    updatedAt: item.updatedAt.toISOString(),
-    inputHash: item.inputHash,
-    current,
-    reviewNotice: item.language === 'AR' ? 'UNREVIEWED_TRANSLATION' : 'NONE',
-    doctorNoteSection: doctorNote && isSafePatientDoctorNote(doctorNote) ? { label: 'Not translated' as const, text: doctorNote } : null,
-    ...(doctor ? { stale: !current } : {}),
-  };
-}
