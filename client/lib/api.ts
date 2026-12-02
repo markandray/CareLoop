@@ -83,7 +83,7 @@ export function parseApiError(status: number, data: unknown): ApiError {
 
 export interface ApiFetchOptions<T> extends Omit<RequestInit, 'body'> {
   body?: unknown;
-  schema?: z.ZodType<T>;
+  schema?: z.ZodType<T, z.ZodTypeDef, unknown>;
   skipAuthRedirect?: boolean;
 }
 

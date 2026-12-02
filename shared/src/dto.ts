@@ -381,13 +381,15 @@ export const CaseDetailAdminSchema = StrictObject({
 });
 export type CaseDetailAdmin = z.infer<typeof CaseDetailAdminSchema>;
 
+export const ReferralPacketExplanationSchema = ExplanationDtoSchema.omit({ doctorNote: true });
+
 export const ReferralPacketSchema = StrictObject({
   view: z.literal('REFERRAL_PACKET'),
   referralId: UuidSchema,
   caseId: CaseIdSchema,
   patient: PatientSummarySchema,
   referralReason: z.string(),
-  approvedExplanation: ExplanationDtoSchema,
+  approvedExplanation: ReferralPacketExplanationSchema,
   recommendedNextStep: z.string().nullable(),
   urgencyLabel: UrgencySchema,
   receivingProvider: ProviderSummarySchema,
