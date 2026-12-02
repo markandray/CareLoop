@@ -1,185 +1,218 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  type AttentionQueuePage,
-  type CaseCursorPage,
-  AttentionQueuePageSchema,
-  CaseCursorPageSchema,
+  AttentionQueuePageSchema, CaseCursorPageSchema, NotificationCursorPageSchema,
+  type AttentionQueuePage, type NotificationDto,
 } from '@careloop/shared';
-import { apiFetch } from '../../lib/api';
-import { RoleGuard, useSession } from '../../lib/session';
 import { ShellLayout } from '../../components/ShellLayout';
+import { AttentionBadge, Button, Card, EmptyState, Spinner, StateBadge, Table } from '../../components/ui';
+import { apiFetch, ApiError } from '../../lib/api';
 import {
-  Card,
-  AttentionBadge,
-  StateBadge,
-  Spinner,
-  EmptyState,
-  ErrorBanner,
-  Table,
-} from '../../components/ui';
+  CoordinatorCaseSchema, coordinatorNow, loadCursorItems, loadDemoClock,
+  matchesQueueFilter, ownerLabel, queueFilters, type QueueFilter,
+} from '../../lib/coordinator';
+import { formatEnumLabel, formatStaffDubaiDateTime } from '../../lib/doctor-case';
+import { reviewErrorMessage } from '../../lib/doctor-review';
+import { formatDueTime } from '../../lib/doctor-worklist';
+import { RoleGuard } from '../../lib/session';
+
+type QueueRow = AttentionQueuePage['items'][number] & {
+  patient?: { name: string; syntheticMrn: string };
+  urgency?: string | null;
+  owner?: string;
+};
+
+async function loadQueue(filter: QueueFilter, pageCount: number, signal: AbortSignal) {
+  const clockPromise = loadDemoClock(signal);
+  const items = new Map<string, QueueRow>();
+  let cursor: string | null = null;
+  let snapshotTime = "";
+  let caseList: Promise<Map<string, string>> | undefined;
+  function loadCaseOwners() {
+    caseList ??= loadCursorItems((query) => apiFetch(`/api/v1/cases?${query}`, {
+      schema: CaseCursorPageSchema, cache: 'no-store', signal,
+    })).then((cases) => new Map(cases.map((item) => [item.id, ownerLabel(item.owner)])))
+      .catch(() => new Map<string, string>());
+    return caseList;
+  }
+  for (let index = 0; index < pageCount; index++) {
+    const query = new URLSearchParams(queueFilters[filter]);
+    if (cursor) query.set('cursor', cursor);
+    const page: AttentionQueuePage = await apiFetch(`/api/v1/attention/cases?${query}`, {
+      schema: AttentionQueuePageSchema, cache: 'no-store', signal,
+    });
+    snapshotTime = page.updatedAt;
+    const rows = await Promise.all(page.items.filter((item) => matchesQueueFilter(item, filter)).map(async (item) => {
+      // The attention response contains workflow metrics only. Read identity from the scoped case view.
+      try {
+        const data = await apiFetch(`/api/v1/cases/${encodeURIComponent(item.caseId)}`, {
+          schema: CoordinatorCaseSchema, cache: 'no-store', signal,
+        });
+        return { ...item, patient: data.patient,
+          urgency: data.view === 'FULL' ? data.urgencyLabel ?? data.intakeUrgency : data.urgencyLabel,
+          owner: data.view === 'FULL' ? ownerLabel(data.owner) : (await loadCaseOwners()).get(item.caseId) };
+      } catch {
+        return item;
+      }
+    }));
+    for (const row of rows) items.set(row.caseId, row);
+    cursor = page.nextCursor;
+    if (!cursor) break;
+  }
+  const updatedAt = new Date(performance.timeOrigin + performance.now()).toISOString();
+  return { items: [...items.values()], cursor, updatedAt, now: coordinatorNow(await clockPromise, snapshotTime || updatedAt) };
+}
 
 function CoordinatorDashboard() {
-  const { user } = useSession();
-  const [attentionData, setAttentionData] = useState<AttentionQueuePage | null>(null);
-  const [casesData, setCasesData] = useState<CaseCursorPage | null>(null);
+  const [filter, setFilter] = useState<QueueFilter>('All');
+  const [pageCount, setPageCount] = useState(1);
+  const [queue, setQueue] = useState<Awaited<ReturnType<typeof loadQueue>> | null>(null);
+  const [queueError, setQueueError] = useState('');
+  const [updates, setUpdates] = useState<NotificationDto[] | null>(null);
+  const [updatesError, setUpdatesError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const [dispatching, setDispatching] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+
+  const loadUpdates = useCallback(async (signal: AbortSignal) => {
+    try {
+      const items = await loadCursorItems((query) => apiFetch(`/api/v1/notifications?${query}`, {
+        schema: NotificationCursorPageSchema, cache: 'no-store', signal,
+      }));
+      if (!signal.aborted) {
+        setUpdates(items.filter((item) => item.templateKey === 'result_reviewed' && item.status === 'QUEUED'));
+        setUpdatesError('');
+      }
+    } catch (error) {
+      if (!signal.aborted) setUpdatesError(reviewErrorMessage(error));
+    }
+  }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const loadData = async () => {
+    const controller = new AbortController();
+    let running = false;
+    async function load() {
+      if (running) return;
+      running = true;
+      setLoading(true);
       try {
-        setLoading(true);
-        const [attentionRes, casesRes] = await Promise.all([
-          apiFetch<AttentionQueuePage>('/api/v1/attention/cases', {
-            method: 'GET',
-            schema: AttentionQueuePageSchema,
-          }),
-          apiFetch<CaseCursorPage>('/api/v1/cases', {
-            method: 'GET',
-            schema: CaseCursorPageSchema,
-          }),
-        ]);
-
-        if (isMounted) {
-          setAttentionData(attentionRes);
-          setCasesData(casesRes);
-          setError(null);
+        const next = await loadQueue(filter, pageCount, controller.signal);
+        if (!controller.signal.aborted) {
+          setQueue(next);
+          setQueueError('');
         }
-      } catch (err: unknown) {
-        if (isMounted) {
-          setError(err instanceof Error ? err.message : 'Failed to load coordinator data');
-        }
+      } catch (error) {
+        if (!controller.signal.aborted) setQueueError(reviewErrorMessage(error));
       } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+        if (!controller.signal.aborted) setLoading(false);
+        running = false;
       }
-    };
-
-    void loadData();
+    }
+    void load();
+    const timer = window.setInterval(() => void load(), 30_000);
     return () => {
-      isMounted = false;
+      controller.abort();
+      window.clearInterval(timer);
     };
-  }, []);
+  }, [filter, pageCount, refresh]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadUpdates(controller.signal);
+    return () => controller.abort();
+  }, [loadUpdates, refresh]);
+
+  async function dispatch(item: NotificationDto) {
+    setDispatching(item.id);
+    setMessage('');
+    try {
+      await apiFetch(`/api/v1/notifications/${item.id}/dispatch`, { method: 'POST', body: { channel: item.channel } });
+      setUpdates((current) => current?.filter((update) => update.id !== item.id) ?? null);
+      setMessage(`Update sent for ${item.caseId}.`);
+      setRefresh((value) => value + 1);
+    } catch (error) {
+      setMessage(`${item.caseId} · ${reviewErrorMessage(error, 'dispatch')}`);
+      if (error instanceof ApiError && error.status === 409) setRefresh((value) => value + 1);
+    } finally {
+      setDispatching(null);
+    }
+  }
 
   return (
     <ShellLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Care Coordination & Operations
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Coordinator portal: notification dispatch, referrals, scheduling, and attention queue.
+        <h1 className="text-2xl font-bold text-slate-900">Care coordination</h1>
+        <Card title="Operational attention queue" headingLevel={2}>
+          <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Queue filters" role="group">
+            {(Object.keys(queueFilters) as QueueFilter[]).map((option) => (
+              <Button key={option} type="button" size="sm" variant={option === filter ? 'primary' : 'outline'}
+                aria-pressed={option === filter} onClick={() => {
+                  if (option === filter) return;
+                  setQueue(null);
+                  setQueueError('');
+                  setLoading(true);
+                  setPageCount(1);
+                  setFilter(option);
+                }}>{option}</Button>
+            ))}
+          </div>
+          <p className="mb-2 text-sm">Operational workflow rule, not a clinical risk assessment.</p>
+          <p className="mb-4 text-xs text-slate-600" role="status">
+            {queue && <>Last updated <time dateTime={queue.updatedAt}>{formatStaffDubaiDateTime(queue.updatedAt)} (Asia/Dubai)</time></>}
           </p>
-        </div>
-
-        {error && <ErrorBanner message={error} />}
-
-        {/* Identity & Statistics */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card title="Coordinator Identity">
-            <dl className="space-y-2 text-xs">
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Coordinator:</dt>
-                <dd className="font-semibold text-slate-800"><bdi>{user?.name}</bdi></dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Email:</dt>
-                <dd className="font-semibold text-slate-800">{user?.email}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Role:</dt>
-                <dd className="font-semibold text-slate-800">{user?.role}</dd>
-              </div>
-            </dl>
-          </Card>
-
-          <Card title="Attention Queue">
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold tracking-tight text-amber-700">
-                {loading ? '...' : (attentionData?.items.length ?? 0)}
-              </span>
-              <span className="text-xs text-slate-500">actionable items</span>
-            </div>
-            <p className="mt-2 text-xs text-slate-500">
-              Live from <code className="bg-slate-100 rounded ps-1 pe-1 py-0.5">/api/v1/attention/cases</code>
-            </p>
-          </Card>
-
-          <Card title="Provider Worklist Cases">
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold tracking-tight text-teal-800">
-                {loading ? '...' : (casesData?.items.length ?? 0)}
-              </span>
-              <span className="text-xs text-slate-500">total cases</span>
-            </div>
-            <p className="mt-2 text-xs text-slate-500">
-              Live from <code className="bg-slate-100 rounded ps-1 pe-1 py-0.5">/api/v1/cases</code>
-            </p>
-          </Card>
-        </div>
-
-        {/* Attention Queue Table */}
-        <div>
-          <h2 className="text-base font-semibold text-slate-900 mb-3">
-            Operational Attention Queue
-          </h2>
-
-          {loading ? (
-            <div className="flex justify-center py-12 bg-white rounded-xl border border-slate-200">
-              <Spinner label="Loading coordination queue..." />
-            </div>
-          ) : attentionData && attentionData.items.length > 0 ? (
-            <Table
-              headers={[
-                'Case ID',
-                'Attention Level',
-                'Workflow State',
-                'Due In',
-                'Recommended Action',
-              ]}
-            >
-              {attentionData.items.map((item) => (
-                <tr key={item.caseId} className="hover:bg-slate-50 transition-colors">
-                  <td className="ps-4 pe-4 py-3 font-semibold text-slate-900">
-                    <bdi>{item.caseId}</bdi>
-                  </td>
-                  <td className="ps-4 pe-4 py-3">
-                    <AttentionBadge level={item.attentionLevel} score={item.score} />
-                  </td>
-                  <td className="ps-4 pe-4 py-3">
-                    <StateBadge state={item.state} />
-                  </td>
-                  <td className="ps-4 pe-4 py-3 text-xs text-slate-600">
-                    {item.dueAt ? new Date(item.dueAt).toLocaleDateString() : 'N/A'}
-                  </td>
-                  <td className="ps-4 pe-4 py-3 text-xs text-slate-700 max-w-xs truncate">
-                    {item.suggestedAction}
-                  </td>
-                </tr>
-              ))}
+          {queueError && <p role="alert" className="mb-3 text-sm">{queueError} <Button type="button" size="sm" onClick={() => setRefresh((value) => value + 1)}>Retry</Button></p>}
+          {loading && !queue && <Spinner label="Loading coordination queue…" />}
+          {queue?.items.length ? (
+            <Table headers={['Case ID', 'Patient', 'State', 'Urgency', 'Owner', 'Due time (Dubai)', 'Attention', 'Escalation', 'Suggested action']}>
+              {queue.items.map((item) => {
+                const due = formatDueTime(item, queue.now);
+                return (
+                  <tr key={item.caseId} className="align-top">
+                    <td className="p-3"><Link className="font-semibold text-teal-800 underline" href={`/coordinator/cases/${item.caseId}`}>{item.caseId}</Link></td>
+                    <td className="p-3">{item.patient ? <><bdi>{item.patient.name}</bdi><br />MRN <bdi>{item.patient.syntheticMrn}</bdi></> : 'Unavailable'}</td>
+                    <td className="p-3"><StateBadge state={item.state} /></td>
+                    <td className="p-3">{item.urgency ? formatEnumLabel(item.urgency) : 'Unavailable'}</td>
+                    <td className="p-3"><bdi>{item.owner ?? 'Unavailable'}</bdi></td>
+                    <td className="p-3">{due.dubai && <><time dateTime={item.dueAt ?? undefined}>{due.dubai}</time><br /></>}<span className={due.overdue ? 'font-semibold text-rose-800' : ''}>{due.relative}</span></td>
+                    <td className="p-3"><AttentionBadge level={item.attentionLevel} score={item.score} />
+                      <details className="mt-2">
+                        <summary className="cursor-pointer">Reasons ({item.reasons.length})</summary>
+                        {item.reasons.length ? <ul className="list-disc ps-4">
+                          {item.reasons.map((reason) => <li key={reason.code}>{reason.text}</li>)}
+                        </ul> : <p>No active reasons.</p>}
+                      </details>
+                    </td>
+                    <td className="p-3">{formatEnumLabel(item.escalationLevel)}</td>
+                    <td className="p-3 min-w-40">{item.suggestedAction}</td>
+                  </tr>
+                );
+              })}
             </Table>
-          ) : (
-            <EmptyState
-              title="No pending attention items"
-              description="All patient communications and appointments are up to date."
-            />
-          )}
-        </div>
+          ) : queue && <EmptyState title="No cases match this filter" />}
+          {queue?.cursor && <Button type="button" variant="outline" className="mt-4" loading={loading}
+            onClick={() => setPageCount((value) => value + 1)}>Load more</Button>}
+        </Card>
+        <Card title="Updates to send" headingLevel={2}>
+          <p className="mb-2 text-sm" role="status">{message}</p>
+          {updatesError && <p role="alert" className="mb-3 text-sm">{updatesError} <Button type="button" size="sm" onClick={() => setRefresh((value) => value + 1)}>Retry</Button></p>}
+          {!updates && !updatesError && <Spinner label="Loading updates…" />}
+          {updates?.length ? <ul className="space-y-3">
+            {updates.map((item) => <li key={item.id} className="flex flex-wrap items-center gap-3">
+              <Link className="font-semibold text-teal-800 underline" href={`/coordinator/cases/${item.caseId}`}>{item.caseId}</Link>
+              <span>{formatEnumLabel(item.channel)}</span>
+              <Button type="button" size="sm" loading={dispatching === item.id} disabled={dispatching !== null}
+                aria-label={`Dispatch update for ${item.caseId}`} onClick={() => void dispatch(item)}>Dispatch</Button>
+            </li>)}
+          </ul> : updates && <EmptyState title="No queued result updates" />}
+        </Card>
       </div>
     </ShellLayout>
   );
 }
 
 export default function CoordinatorPage() {
-  return (
-    <RoleGuard allowedRole="COORDINATOR">
-      <CoordinatorDashboard />
-    </RoleGuard>
-  );
+  return <RoleGuard allowedRole="COORDINATOR"><CoordinatorDashboard /></RoleGuard>;
 }
-

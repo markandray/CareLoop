@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { ReferralPacketView } from '../../../../components/ReferralPacketView';
 import { DoctorReview } from '../../../../components/DoctorReview';
 import { DoctorTransitions, type TransitionPreview } from '../../../../components/DoctorTransitions';
 import { reviewErrorMessage } from '../../../../lib/doctor-review';
@@ -20,12 +21,11 @@ import {
   type CaseEventStaffCursorPage,
   type EvidenceCursorPage,
   type EvidenceDto,
-  type ReferralPacket,
 } from '@careloop/shared';
 import { apiFetch } from '../../../../lib/api';
 import { RoleGuard } from '../../../../lib/session';
 import { ShellLayout } from '../../../../components/ShellLayout';
-import { AttentionBadge, Badge, Card, EmptyState, ErrorBanner, Spinner, StateBadge } from '../../../../components/ui';
+import { AttentionBadge, Card, EmptyState, ErrorBanner, Spinner, StateBadge } from '../../../../components/ui';
 import { formatDueTime } from '../../../../lib/doctor-worklist';
 import {
   SECTION_UNAVAILABLE_MESSAGE,
@@ -125,91 +125,6 @@ function SectionLoadError() {
     <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
       {SECTION_UNAVAILABLE_MESSAGE}
     </p>
-  );
-}
-
-function ReferralPacketView({ packet, preview }: { packet: ReferralPacket; preview: TransitionPreview }) {
-  return (
-    <ShellLayout>
-      <div className="space-y-5 [overflow-wrap:anywhere]">
-        <Link href="/doctor" className="text-sm font-medium text-teal-900 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">
-          Back to worklist
-        </Link>
-
-        <header className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 tabIndex={-1} className="text-2xl font-bold tracking-tight text-slate-900">
-                <bdi>{packet.caseId}</bdi>
-              </h1>
-              <p className="mt-1 text-sm text-slate-700">
-                <bdi>{packet.patient.name}</bdi> · MRN <bdi>{packet.patient.syntheticMrn}</bdi>
-              </p>
-              <p className="text-xs text-slate-500"><bdi>{packet.receivingProvider.name}</bdi></p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Badge variant={packet.urgencyLabel === 'URGENT' ? 'danger' : 'neutral'}>{packet.urgencyLabel}</Badge>
-              <Badge variant={packet.status === 'ACCEPTED' ? 'info' : packet.status === 'REJECTED' ? 'danger' : 'warning'}>{packet.status}</Badge>
-            </div>
-          </div>
-
-          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            <div><dt className="text-xs font-semibold text-slate-500">Patient</dt><dd><bdi>{packet.patient.name}</bdi></dd></div>
-            <div><dt className="text-xs font-semibold text-slate-500">MRN</dt><dd><bdi>{packet.patient.syntheticMrn}</bdi></dd></div>
-            <div><dt className="text-xs font-semibold text-slate-500">Preferred language / channel</dt><dd>{packet.patient.preferredLanguage} · {packet.patient.preferredChannel}</dd></div>
-            <div><dt className="text-xs font-semibold text-slate-500">Urgency</dt><dd>{packet.urgencyLabel}</dd></div>
-            <div><dt className="text-xs font-semibold text-slate-500">Receiving provider</dt><dd><bdi>{packet.receivingProvider.name}</bdi></dd></div>
-            <div>
-              <dt className="text-xs font-semibold text-slate-500">Status</dt>
-              <dd>
-                {packet.status}
-                {packet.respondedAt ? ` · responded ${formatStaffDubaiDateTime(packet.respondedAt)} (Asia/Dubai)` : ''}
-              </dd>
-            </div>
-          </dl>
-        </header>
-
-        <DoctorTransitions preview={preview} />
-
-        <Card title="Referral packet details" headingLevel={2}>
-          <dl className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <dt className="text-xs font-semibold text-slate-500">Referral reason</dt>
-              <dd className="mt-1 whitespace-pre-line text-sm text-slate-900">{textOrNotProvided(packet.referralReason)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs font-semibold text-slate-500">Recommended next step</dt>
-              <dd className="mt-1 whitespace-pre-line text-sm text-slate-900">{textOrNotProvided(packet.recommendedNextStep)}</dd>
-            </div>
-          </dl>
-        </Card>
-
-        <Card title="Approved explanation" headingLevel={2}>
-          <ExplanationView explanation={packet.approvedExplanation} />
-        </Card>
-
-        <Card title="Appointments" headingLevel={2}>
-          {packet.appointments.length ? (
-            <ul className="space-y-3">
-              {packet.appointments.map((appointment) => (
-                <li key={appointment.id} className="rounded-lg border border-slate-200 p-3">
-                  <p className="font-semibold text-slate-900">
-                    {formatStaffDubaiDateTime(appointment.scheduledAt)} (Asia/Dubai)
-                  </p>
-                  <p className="text-sm text-slate-700">{appointment.status}</p>
-                  {appointment.location && <p className="text-sm text-slate-600">{appointment.location}</p>}
-                  {appointment.attendedAt && (
-                    <p className="text-xs text-slate-500">
-                      Attended {formatStaffDubaiDateTime(appointment.attendedAt)} (Asia/Dubai)
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : <EmptyState title="No appointments recorded" />}
-        </Card>
-      </div>
-    </ShellLayout>
   );
 }
 

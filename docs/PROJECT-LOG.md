@@ -953,25 +953,85 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-073 — Explanation = templates first, optional LLM, clinician approval (T-401)
+## T-304a — Progress
+
+**2026-12-02** — Codex
+
+- Added the coordinator attention queue, server-side filters, 30-second refresh, cursor paging, reason disclosure, Dubai due times, and queued result-update dispatch.
+- Added full coordinator detail and the shared receiving-provider referral packet. The full view includes attention, referrals, appointments, timeline, notifications, and the approved explanation when supplied.
+- Added contact attempts, owner assignment, Level 1 escalation resolution, higher-level guidance, action feedback, data refresh, and a read-only transition preview.
+- The single `npm run lint` run returned `EXIT=1` for an unused import left by the packet extraction. Removed the import and ran ESLint on all changed client files once with `EXIT=0`.
+- `npm test` returned `EXIT=0` with 346 tests passing in 21 files. `npx tsc --noEmit -p client` returned `EXIT=0`.
+- Branch creation and `git merge main` failed because Git could not write the index and ORIG_HEAD lock files. The checked-out `ask/T-304a-coordinator-queue` started at the same commit as `main` (`1462aaf`). Changes are in the working tree.
+- Ready for owner verification. Run `npm run lint`, `npm test`, and `npx tsc --noEmit -p client` serially, then follow the manual checklist using the seeded demo.
+
+### D-073 — Queue row details (T-304a)
+
+The attention endpoint sets the ordering, score, and pagination. The scoped case view supplies the patient and urgency fields. The case list supplies owners for referral packets, whose detail DTO omits ownership. If supplemental data is unavailable, the queue keeps the row and labels the missing cell.
+
+### D-074 — Staff eligibility (T-304a)
+
+Use the queue provider when present. For a case assigned to a person, confirm staff membership at the current task provider or another provider associated with the case. The server validates eligibility again on assignment.
+
+### D-075 — Staff case content (T-304a)
+
+Reuse the doctor's read-only referral packet and transition preview. The coordinator timeline displays event types, actors, times, and state changes without rendering arbitrary event payloads. The full coordinator view displays the approved explanation supplied by the scoped response.
+
+## T-304a — Tests
+
+- Queue filter predicates for every attention and escalation level.
+- Simulated clock precedence, overdue boundary, Dubai display time, and closed-case due label.
+- Positive overdue duration and Level 1 coordinator resolution eligibility.
+- All three doctor-owned states and coordinator staff filtering.
+- Strict contact body validation with blank optional fields and milestone identifiers omitted.
+- Dispatch error mapping and the shared doctor error fallback.
+- Existing CSS class scan and i18n parity tests passed.
+
+## T-304a — Limitations
+
+Visual verification, browser interactions, and live endpoint verification remain pending. Transition actions follow in T-304b. Queue enrichment makes additional case reads because the attention endpoint omits identity, urgency, and ownership fields.
+
+### Manual checklist
+
+1. Start with a fresh demo seed and zero clock offset. Sign in as `coordinator.screening@careloop.local`. Verify the queue columns, reasons, filter chips, server order, Last updated, and Load more on a dataset with more than one page. Open CL-1006 and confirm the full coordinator detail has operational attention, timeline, and read-only transition blockers.
+2. In Updates to send, dispatch CL-1003. Confirm the success announcement, the row leaving the outbox, and the sent notification on the case.
+3. Open a screening case with zero failed attempts at its current milestone, such as CL-1003 after dispatch. Log two failed PHONE attempts. Confirm each appears in the list and sends a reminder. Log a third and verify LEVEL_2, the reminder, the timeline event, and the text “A doctor must resolve this level” in place of the form.
+4. Sign in as `coordinator.hospital@careloop.local` in a separate session. Open CL-1006 and confirm the receiving-provider referral packet appears with a link back to the coordinator queue. Watch CL-1006 in the queue while advancing the admin clock by 25 hours. Within a poll, expect MEDIUM (45) and LEVEL_1. Advance by 47 more hours, to 72 hours total, and expect HIGH (65) and LEVEL_2. Do not resolve CL-1006 between these two checks.
+5. Open CL-1006 as `coordinator.screening@careloop.local` at LEVEL_2 and verify that the coordinator cannot submit a resolution. To test LEVEL_1 resolution, repeat from a fresh demo seed and stop at 25 hours. On the screening coordinator's full CL-1006 view, confirm a delay reason is required, then submit a 10–500 character action plan and a delay reason. Verify the due date reset, the success announcement, and the cleared level.
+6. As the screening coordinator, assign an owner on CL-1001. Verify that the selectable staff are doctors at the task provider. Submit, then confirm the new owner in the header and queue and the assignment in the timeline. Also check a coordinator-owned case to verify the role filter.
+7. Check the queue, both detail variants, and form feedback with the keyboard and at narrow and wide viewport widths.
+
+Use the demo password from your local setup for the admin cookie and run the two advances only at the checklist steps that call for them.
+
+```sh
+curl -i -c admin-cookies.txt http://localhost:4000/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\":\"admin@careloop.local\",\"password\":\"$DEMO_PASSWORD\"}"
+curl -i -b admin-cookies.txt -X POST http://localhost:4000/api/v1/demo/clock/advance \
+  -H 'Content-Type: application/json' -d '{"amount":25,"unit":"HOURS"}'
+curl -i -b admin-cookies.txt -X POST http://localhost:4000/api/v1/demo/clock/advance \
+  -H 'Content-Type: application/json' -d '{"amount":47,"unit":"HOURS"}'
+```
+
+### D-076 — Explanation = templates first, optional LLM, clinician approval (T-401)
 
 **Decision:** Explanation = templates first, optional LLM, clinician approval
 
 **Reason:** Safe, works offline, defensible
 
-### D-074 — Explanation output is template-only by default; an optional (T-401)
+### D-077 — Explanation output is template-only by default; an optional (T-401)
 
 **Decision:** Explanation output is template-only by default; an optional provider remains behind the interface
 
 **Reason:** Provides safe, deterministic behavior without requiring an external service
 
-### D-075 — Arabic explanations show an inline banner and footer (T-401)
+### D-078 — Arabic explanations show an inline banner and footer (T-401)
 
 **Decision:** Arabic explanations show an inline banner and footer note stating the text is not clinically reviewed
 
 **Reason:** Makes the translation limitation visible where patients read the explanation
 
-### D-076 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
+### D-079 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
 
 **Decision:** Generated explanation output always declares `clinicallyReviewed: false`; Arabic also carries an explicit not-clinically-reviewed translation note. Notification DTOs continue to omit that boolean.
 
@@ -1009,13 +1069,13 @@ T-401b API completed on `task/T-401b-explanation-api`: merged `main` before work
 
 *Next: T-401 complete; continue with T-402 UI approval integration and owner review.*
 
-### D-077 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
+### D-080 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
 
 **Decision:** Persisted explanation rows carry the canonical structured-input SHA-256 hash; current approvals are those matching the case's present structured draft
 
 **Reason:** Retains stale drafts as history while making draft edits invalidate approvals without mutating prior explanation rows
 
-### D-078 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
+### D-081 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
 
 **Decision:** Explanation history is indexed, not unique, by `(caseId, language, createdAt)`
 
@@ -1029,7 +1089,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-079 — Rate metrics restricted to cases created > 30 (T-403)
+### D-082 — Rate metrics restricted to cases created > 30 (T-403)
 
 **Decision:** Rate metrics restricted to cases created > 30 days ago or closed cases
 
@@ -1059,7 +1119,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-080 — Local Docker is the primary hosting path, decided (T-702)
+### D-083 — Local Docker is the primary hosting path, decided (T-702)
 
 **Decision:** Local Docker is the primary hosting path, decided on Day 18
 
@@ -1073,7 +1133,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-081 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
+### D-084 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
 
 **Decision:** Demo pathway is “Adult comprehensive screening, abnormal finding”
 
@@ -1095,13 +1155,13 @@ T-703a completed on `task/T-703a-demo-seed`; merged `main` before implementation
 
 *Next: Owner reviews the seeded workflow and demo-account map; clock advance remains a presentation-stage action.*
 
-### D-082 — T-703a adds demo patient accounts through the existing (T-703a)
+### D-085 — T-703a adds demo patient accounts through the existing (T-703a)
 
 **Decision:** T-703a adds demo patient accounts through the existing seed upsert helper because `POST /patients` is listed in docs/05 but has no mounted implementation
 
 **Reason:** Keeps the requested HTTP demo workflow on real endpoints while reusing the established account/patient upsert for the missing create-patient action; the API contract mismatch is recorded in docs/05
 
-### D-083 — `npm run demo:reset` may destructively reset only a (T-703a)
+### D-086 — `npm run demo:reset` may destructively reset only a (T-703a)
 
 **Decision:** `npm run demo:reset` may destructively reset only a non-production database when `ALLOW_DEMO_RESET=true`; local Compose enables the flag and the script prints the database name first
 

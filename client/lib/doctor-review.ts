@@ -70,8 +70,14 @@ const errorMessages: Record<ApiErrorCode, string> = {
   INTERNAL_ERROR: 'We could not complete this action. Try again.',
 };
 
-export function reviewErrorMessage(error: unknown): string {
+export function reviewErrorMessage(error: unknown, action?: 'dispatch'): string {
   if (error instanceof ApiError) {
+    if (action === 'dispatch') {
+      if (error.status === 409) return 'Already sent';
+      if (error.status === 422 && error.code === 'EVIDENCE_MISSING') {
+        return 'An approved explanation is needed first';
+      }
+    }
     return error.status === 0 ? 'We could not connect. Check your connection and try again.' : errorMessages[error.code];
   }
   if (error instanceof TypeError) return 'We could not connect. Check your connection and try again.';
