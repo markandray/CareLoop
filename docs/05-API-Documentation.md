@@ -274,3 +274,5 @@ Simulation probabilities are documented assumptions and are not empirical outcom
 
 `GET /cases` returns a cursor page of `CaseListItemPatient` for patients. Each item includes `id`, `state`, `urgencyLabel`, `closureReason`, `notifiedAt`, `acknowledgedAt`, `understandingConfirmedAt`, `createdAt`, and `updatedAt`.
 `GET /cases/:id` returns `CaseDetailPatient` with those fields plus the approved explanation, referral summaries, appointment summaries, and patient timeline events. The paginated referral and appointment endpoints return the same summaries for patients. Referral summaries contain the referral ID, destination provider names, and status. Appointment summaries contain the appointment ID, scheduled time, status, and location. Ownership and attention filters are staff-only.
+
+For a visible closed case, `GET /cases/:id/attention` returns HTTP 200 with `LOW`, score 0, empty reasons, and “No action needed.” The attention queue still excludes closed cases.

@@ -63,7 +63,7 @@ export async function getAttention(deps: { prisma: PrismaClient; clock: Clock },
   if (actor.role === 'PATIENT') throw AppError.forbidden('This action is not available to patients.');
   return withTransaction(deps.prisma, async (tx) => {
     const now = deps.clock.now();
-    const row = await tx.screeningCase.findFirst({ where: { AND: [{ id: caseId, state: { not: 'CLOSED' } }, caseVisibility(actor, now)] }, include: { ownerUser: true } });
+    const row = await tx.screeningCase.findFirst({ where: { AND: [{ id: caseId }, caseVisibility(actor, now)] }, include: { ownerUser: true } });
     if (!row) throw AppError.notFound('Case not found.');
     const snapshots = await loadAttentionSnapshots(tx, [row], now);
     const score = computeAttention(snapshots.get(row.id)!, now, workflowConfig);

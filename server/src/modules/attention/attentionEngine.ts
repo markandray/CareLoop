@@ -66,7 +66,7 @@ export function overdueInfo(snapshot: Pick<AttentionSnapshot, 'state' | 'urgency
 
 /** Pure operational scoring over a database-independent snapshot. */
 export function computeAttention(snapshot: AttentionSnapshot, now: Date, config: Config = workflowConfig): AttentionResult {
-  if (snapshot.state === 'CLOSED') return { score: 0, attentionLevel: 'LOW', reasons: [], suggestedAction: 'No operational action is required.', label: ATTENTION_LABEL, overdueBy: 0, slaPeriods: 0 };
+  if (snapshot.state === 'CLOSED') return { score: 0, attentionLevel: 'LOW', reasons: [], suggestedAction: 'No action needed.', label: ATTENTION_LABEL, overdueBy: 0, slaPeriods: 0 };
 
   const urgency = snapshot.urgency;
   const add = (code: string, points: number) => reasons.push({ code, text: copy[code]!.text, points });
