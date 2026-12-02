@@ -30,6 +30,8 @@ import {
   formatRecordEntries,
   formatStaffDubaiDateTime,
   getClosedCaseAttentionMessage,
+  getIntakeDisplayFields,
+  textOrNotProvided,
 } from '../../../../lib/doctor-case';
 
 const ExplanationListSchema = z.object({ items: z.array(ExplanationDtoSchema) }).strict();
@@ -231,6 +233,7 @@ function DoctorCaseDetail() {
       : 'Unassigned';
   const due = formatDueTime(detail.dueAt, now ?? attentionState.data?.updatedAt ?? detail.updatedAt);
   const closedAttentionMessage = getClosedCaseAttentionMessage(detail.state);
+  const intakeDisplay = getIntakeDisplayFields(detail.intake);
 
   return (
     <ShellLayout>
@@ -262,9 +265,12 @@ function DoctorCaseDetail() {
 
         <Card title="Clinical information" headingLevel={2}>
           <dl className="grid gap-4 sm:grid-cols-2">
-            <div><dt className="text-xs font-semibold text-slate-500">Result category</dt><dd className="mt-1 text-sm text-slate-900">{detail.resultCategory}</dd></div>
-            <div><dt className="text-xs font-semibold text-slate-500">Preliminary / approved summary</dt><dd className="mt-1 whitespace-pre-line text-sm text-slate-900">{detail.resultSummaryApproved ?? 'Preliminary summary is recorded in the case intake evidence.'}</dd></div>
-            <div><dt className="text-xs font-semibold text-slate-500">Recommended action</dt><dd className="mt-1 whitespace-pre-line text-sm text-slate-900">{detail.recommendedNextStep ?? 'Not recorded'}</dd></div>
+            <div><dt className="text-xs font-semibold text-slate-500">Result category</dt><dd className="mt-1 text-sm text-slate-900">{intakeDisplay.resultCategory}</dd></div>
+            <div><dt className="text-xs font-semibold text-slate-500">Intake urgency</dt><dd className="mt-1 text-sm text-slate-900">{intakeDisplay.intakeUrgency}</dd></div>
+            <div><dt className="text-xs font-semibold text-slate-500">Preliminary summary</dt><dd className="mt-1 whitespace-pre-line text-sm text-slate-900">{intakeDisplay.preliminarySummary}</dd></div>
+            <div><dt className="text-xs font-semibold text-slate-500">Recommended action</dt><dd className="mt-1 whitespace-pre-line text-sm text-slate-900">{intakeDisplay.recommendedAction}</dd></div>
+            <div><dt className="text-xs font-semibold text-slate-500">Approved summary</dt><dd className="mt-1 whitespace-pre-line text-sm text-slate-900">{textOrNotProvided(detail.approved.resultSummaryApproved ?? detail.resultSummaryApproved)}</dd></div>
+            <div><dt className="text-xs font-semibold text-slate-500">Approved next step</dt><dd className="mt-1 whitespace-pre-line text-sm text-slate-900">{textOrNotProvided(detail.approved.recommendedNextStep ?? detail.recommendedNextStep)}</dd></div>
             <div><dt className="text-xs font-semibold text-slate-500">Review draft</dt><dd className="mt-1 text-sm text-slate-900">{detail.explanations.some((item) => item.status === 'APPROVED' && item.current) ? 'Approved review fields are reflected above.' : 'No approved review fields yet.'}</dd></div>
           </dl>
         </Card>

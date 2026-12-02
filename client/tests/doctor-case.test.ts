@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   CLOSED_ATTENTION_MESSAGE,
+  NOT_PROVIDED_TEXT,
   SECTION_UNAVAILABLE_MESSAGE,
   formatEnumLabel,
   formatRecordEntries,
   formatStaffDubaiDateTime,
   getClosedCaseAttentionMessage,
+  getIntakeDisplayFields,
+  textOrNotProvided,
 } from '../lib/doctor-case';
 
 describe('doctor case helpers', () => {
@@ -35,5 +38,26 @@ describe('doctor case helpers', () => {
       { label: 'nested Obj', value: 'Structured detail' },
       { label: 'optional Value', value: 'Not provided' },
     ]);
+  });
+
+  it('formats intake fields and replaces empty values with Not provided', () => {
+    expect(textOrNotProvided('  ')).toBe(NOT_PROVIDED_TEXT);
+    expect(textOrNotProvided(null)).toBe(NOT_PROVIDED_TEXT);
+    expect(textOrNotProvided(undefined)).toBe(NOT_PROVIDED_TEXT);
+    expect(textOrNotProvided('  Abnormal finding  ')).toBe('Abnormal finding');
+
+    expect(
+      getIntakeDisplayFields({
+        resultCategory: 'Actionable result',
+        preliminarySummary: '',
+        recommendedAction: '   ',
+        intakeUrgency: 'URGENT',
+      }),
+    ).toEqual({
+      resultCategory: 'Actionable result',
+      preliminarySummary: 'Not provided',
+      recommendedAction: 'Not provided',
+      intakeUrgency: 'URGENT',
+    });
   });
 });

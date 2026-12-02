@@ -1,7 +1,27 @@
-import type { CaseState } from '@careloop/shared';
+import type { CaseDetailDoctor, CaseState } from '@careloop/shared';
 
 export const SECTION_UNAVAILABLE_MESSAGE = 'This section could not load.';
 export const CLOSED_ATTENTION_MESSAGE = 'Closed: no attention needed';
+export const NOT_PROVIDED_TEXT = 'Not provided';
+
+export function textOrNotProvided(value: string | null | undefined): string {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : NOT_PROVIDED_TEXT;
+}
+
+export function getIntakeDisplayFields(intake: CaseDetailDoctor['intake']): {
+  resultCategory: string;
+  preliminarySummary: string;
+  recommendedAction: string;
+  intakeUrgency: string;
+} {
+  return {
+    resultCategory: textOrNotProvided(intake.resultCategory),
+    preliminarySummary: textOrNotProvided(intake.preliminarySummary),
+    recommendedAction: textOrNotProvided(intake.recommendedAction),
+    intakeUrgency: textOrNotProvided(intake.intakeUrgency),
+  };
+}
 
 export function getClosedCaseAttentionMessage(state: CaseState): string | null {
   return state === 'CLOSED' ? CLOSED_ATTENTION_MESSAGE : null;
