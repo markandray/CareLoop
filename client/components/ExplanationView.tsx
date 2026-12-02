@@ -6,7 +6,11 @@ import { ReviewNoticeBanner } from './ReviewNoticeBanner';
 
 const sectionKeys = ['resultMeaning', 'nextStep', 'meaningAndDiagnosis', 'contactClinic', 'limitations'] as const;
 
-export function ExplanationView({ explanation }: { explanation: ExplanationDto }) {
+export type ExplanationViewInput = Omit<ExplanationDto, 'doctorNote'> & {
+  doctorNote?: string | null;
+};
+
+export function ExplanationView({ explanation }: { explanation: ExplanationViewInput }) {
   const { t } = useT();
   const arabic = explanation.language === 'AR';
   return (

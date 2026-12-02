@@ -1,4 +1,31 @@
-import type { CaseDetailDoctor, CaseState } from '@careloop/shared';
+import type {
+  AppointmentSummary,
+  CaseDetailDoctor,
+  CaseState,
+  CaseViewResponse,
+  ReferralPacket,
+} from '@careloop/shared';
+
+export type DoctorCaseScreenMode = 'FULL' | 'REFERRAL_PACKET';
+
+export function getDoctorCaseViewMode(
+  data: Pick<CaseViewResponse, 'view'> | Pick<CaseDetailDoctor, 'view'> | Pick<ReferralPacket, 'view'>,
+): DoctorCaseScreenMode {
+  return data.view === 'REFERRAL_PACKET' ? 'REFERRAL_PACKET' : 'FULL';
+}
+
+export function formatReferralAppointmentSummary(
+  appointments: readonly AppointmentSummary[],
+): string {
+  if (!appointments.length) return 'No appointments scheduled';
+  const sorted = [...appointments].sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
+  const preferred = sorted.find((item) => item.status === 'SCHEDULED') ?? sorted[0];
+  if (!preferred) return 'No appointments scheduled';
+  const formattedDate = `${formatStaffDubaiDateTime(preferred.scheduledAt)} (Asia/Dubai)`;
+  return preferred.location
+    ? `${preferred.status} · ${formattedDate} · ${preferred.location}`
+    : `${preferred.status} · ${formattedDate}`;
+}
 
 export const SECTION_UNAVAILABLE_MESSAGE = 'This section could not load.';
 export const CLOSED_ATTENTION_MESSAGE = 'Closed: no attention needed';

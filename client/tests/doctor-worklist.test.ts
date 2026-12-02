@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CASE_STATE_LABELS, filterWorklist, formatDueTime, getDoctorErrorMessage, getWorklistTab, sortWorklist } from '../lib/doctor-worklist';
+import type { ReferralPacket } from '@careloop/shared';
+import {
+  CASE_STATE_LABELS,
+  filterIncomingReferrals,
+  filterWorklist,
+  formatDueTime,
+  getDoctorErrorMessage,
+  getWorklistTab,
+  sortIncomingReferrals,
+  sortWorklist,
+} from '../lib/doctor-worklist';
 
 describe('doctor worklist helpers', () => {
   it('maps every workflow state to a staff label and worklist tab', () => {
@@ -42,5 +52,66 @@ describe('doctor worklist helpers', () => {
     expect(getDoctorErrorMessage('VALIDATION_ERROR', 400)).toBe('validation');
     expect(getDoctorErrorMessage('NETWORK_ERROR', 0)).toBe('network');
     expect(getDoctorErrorMessage('INTERNAL_ERROR', 500)).toBe('generic');
+  });
+
+  it('filters and sorts incoming referral packets using packet fields only', () => {
+    const baseExplanation: ReferralPacket['approvedExplanation'] = {
+      id: '11111111-1111-1111-1111-111111111111',
+      language: 'EN',
+      status: 'APPROVED',
+      current: true,
+      reviewNotice: 'NONE',
+      notTranslatedNote: null,
+      inputHash: 'a'.repeat(64),
+      disclaimer: 'Disclaimer',
+      sections: {
+        resultMeaning: 'Meaning',
+        nextStep: 'Next',
+        meaningAndDiagnosis: 'Diagnosis',
+        contactClinic: 'Contact',
+        limitations: 'Limitations',
+      },
+    };
+    const makePacket = (
+      caseId: string,
+      name: string,
+      mrn: string,
+      urgencyLabel: 'ROUTINE' | 'URGENT',
+      updatedAt: string,
+    ): ReferralPacket => ({
+      view: 'REFERRAL_PACKET',
+      referralId: '22222222-2222-2222-2222-222222222222',
+      caseId,
+      patient: {
+        id: '33333333-3333-3333-3333-333333333333',
+        name,
+        syntheticMrn: mrn,
+        dateOfBirth: '1980-01-01',
+        preferredLanguage: 'EN',
+        preferredChannel: 'PORTAL',
+      },
+      referralReason: 'Follow-up evaluation',
+      approvedExplanation: baseExplanation,
+      recommendedNextStep: 'Clinic consult',
+      urgencyLabel,
+      receivingProvider: {
+        id: '44444444-4444-4444-4444-444444444444',
+        name: 'Sheikh Khalifa Hospital',
+        nameAr: 'مستشفى الشيخ خليفة',
+        type: 'HOSPITAL',
+      },
+      status: 'PENDING',
+      respondedAt: null,
+      appointments: [],
+      updatedAt,
+    });
+
+    const packets = [
+      makePacket('CL-1004', 'Noura Al-Nuaimi', 'MRN-04', 'ROUTINE', '2026-03-30T00:00:00.000Z'),
+      makePacket('CL-1006', 'John Miller', 'MRN-06', 'URGENT', '2026-03-29T00:00:00.000Z'),
+    ];
+    expect(sortIncomingReferrals(packets).map((p) => p.caseId)).toEqual(['CL-1006', 'CL-1004']);
+    expect(filterIncomingReferrals(packets, 'URGENT', 'miller').map((p) => p.caseId)).toEqual(['CL-1006']);
+    expect(filterIncomingReferrals(packets, 'ALL', 'MRN-04').map((p) => p.caseId)).toEqual(['CL-1004']);
   });
 });

@@ -5,8 +5,10 @@ import {
   SECTION_UNAVAILABLE_MESSAGE,
   formatEnumLabel,
   formatRecordEntries,
+  formatReferralAppointmentSummary,
   formatStaffDubaiDateTime,
   getClosedCaseAttentionMessage,
+  getDoctorCaseViewMode,
   getIntakeDisplayFields,
   textOrNotProvided,
 } from '../lib/doctor-case';
@@ -59,5 +61,27 @@ describe('doctor case helpers', () => {
       recommendedAction: 'Not provided',
       intakeUrgency: 'URGENT',
     });
+  });
+
+  it('chooses screen mode strictly by response view', () => {
+    expect(getDoctorCaseViewMode({ view: 'FULL' })).toBe('FULL');
+    expect(getDoctorCaseViewMode({ view: 'REFERRAL_PACKET' })).toBe('REFERRAL_PACKET');
+  });
+
+  it('summarizes referral packet appointments in Asia/Dubai time', () => {
+    expect(formatReferralAppointmentSummary([])).toBe('No appointments scheduled');
+    expect(
+      formatReferralAppointmentSummary([
+        {
+          id: '11111111-1111-1111-1111-111111111111',
+          scheduledAt: '2026-03-29T00:30:00.000Z',
+          status: 'SCHEDULED',
+          attendedAt: null,
+          delayReason: null,
+          location: 'Outpatient Clinic B',
+          updatedAt: '2026-03-28T00:00:00.000Z',
+        },
+      ]),
+    ).toBe('SCHEDULED · 29 Mar 2026, 04:30 (Asia/Dubai) · Outpatient Clinic B');
   });
 });

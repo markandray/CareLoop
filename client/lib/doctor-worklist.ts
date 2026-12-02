@@ -1,4 +1,4 @@
-import type { ApiErrorCode, CaseListItem, CaseState, Urgency } from '@careloop/shared';
+import type { ApiErrorCode, CaseListItem, CaseState, ReferralPacket, Urgency } from '@careloop/shared';
 import { getApiErrorCategory } from './patient-portal';
 
 export type DoctorWorklistTab = 'needs-review' | 'in-progress' | 'closed';
@@ -68,4 +68,34 @@ export function filterWorklist<T extends { id: string; patient: { displayName?: 
     && (!needle || item.id.toLocaleLowerCase().includes(needle)
       || (item.patient.displayName ?? item.patient.name ?? '').toLocaleLowerCase().includes(needle)
       || item.patient.syntheticMrn.toLocaleLowerCase().includes(needle)));
+}
+
+export function filterIncomingReferrals(
+  packets: readonly ReferralPacket[],
+  urgency: Urgency | 'ALL',
+  search: string,
+): ReferralPacket[] {
+  const needle = search.trim().toLocaleLowerCase();
+  return packets.filter(
+    (packet) =>
+      (urgency === 'ALL' || packet.urgencyLabel === urgency) &&
+      (!needle ||
+        packet.caseId.toLocaleLowerCase().includes(needle) ||
+        packet.patient.name.toLocaleLowerCase().includes(needle) ||
+        packet.patient.syntheticMrn.toLocaleLowerCase().includes(needle) ||
+        packet.receivingProvider.name.toLocaleLowerCase().includes(needle)),
+  );
+}
+
+export function sortIncomingReferrals(
+  packets: readonly ReferralPacket[],
+): ReferralPacket[] {
+  return [...packets].sort((a, b) => {
+    if (a.urgencyLabel !== b.urgencyLabel) {
+      return a.urgencyLabel === 'URGENT' ? -1 : 1;
+    }
+    const updatedDiff = Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+    if (updatedDiff) return updatedDiff;
+    return a.caseId.localeCompare(b.caseId);
+  });
 }
