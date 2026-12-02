@@ -3,11 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  type CaseCursorPage,
-  type CaseDetailPatient,
+  type CaseCursorPagePatient,
+  type CaseListItemPatient,
   type NotificationCursorPage,
-  CaseCursorPageSchema,
-  CaseDetailPatientSchema,
+  CaseCursorPagePatientSchema,
   NotificationCursorPageSchema,
 } from '@careloop/shared';
 import { apiFetch } from '../../lib/api';
@@ -20,7 +19,7 @@ import { countUnreadNotificationsByCase, formatPatientDateTime, getPatientProgre
 
 function PatientDashboard() {
   const { t, language } = useT();
-  const [cases, setCases] = useState<CaseDetailPatient[] | null>(null);
+  const [cases, setCases] = useState<CaseListItemPatient[] | null>(null);
   const [unreadByCase, setUnreadByCase] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -31,20 +30,15 @@ function PatientDashboard() {
       try {
         setLoading(true);
         const [casePage, notifications] = await Promise.all([
-          apiFetch<CaseCursorPage>('/api/v1/cases?limit=100', {
-            method: 'GET', schema: CaseCursorPageSchema,
+          apiFetch<CaseCursorPagePatient>('/api/v1/cases?limit=100', {
+            method: 'GET', schema: CaseCursorPagePatientSchema,
           }),
           apiFetch<NotificationCursorPage>('/api/v1/notifications?limit=100', {
             method: 'GET', schema: NotificationCursorPageSchema,
           }),
         ]);
-        const details = await Promise.all(casePage.items.map((item) =>
-          apiFetch<CaseDetailPatient>(`/api/v1/cases/${encodeURIComponent(item.id)}`, {
-            method: 'GET', schema: CaseDetailPatientSchema,
-          }),
-        ));
         if (isMounted) {
-          setCases(details);
+          setCases(casePage.items);
           setUnreadByCase(countUnreadNotificationsByCase(notifications.items));
           setError(false);
         }
@@ -83,7 +77,7 @@ function PatientDashboard() {
                   <p className="mt-2 inline-flex rounded-full border border-slate-300 bg-slate-50 px-3 py-1 text-sm font-medium text-slate-800">{item.state === 'CLOSED' ? t(getPatientProgress(item.state, item.closureReason).closureLabel as never) : t(`patient_status_${item.state}`)}</p>
                   <div className="mt-4">
                     <h3 className="text-sm font-semibold text-slate-800">{t('patient_nextStep')}</h3>
-                    <p className="mt-1 text-sm text-slate-700">{language === 'AR' ? t(`patient_description_${item.state}` as never) : item.recommendedNextStep ?? t(`patient_description_${item.state}` as never)}</p>
+                    <p className="mt-1 text-sm text-slate-700">{t(`patient_description_${item.state}`)}</p>
                   </div>
                   <p className="mt-4 text-xs text-slate-600">{t('patient_lastUpdate')}: <time dateTime={item.updatedAt}>{formatPatientDateTime(item.updatedAt, language)}</time></p>
                 </Card>

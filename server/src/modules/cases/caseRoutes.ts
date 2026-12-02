@@ -1,3 +1,5 @@
+import { ReferralPatientSchema } from '@careloop/shared';
+import { projectPatientReferral } from './caseProjection';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import {
   CaseEventType,
@@ -385,15 +387,22 @@ export function createCaseRouter(
       const page = await withTransaction(prisma, async (tx) => {
         const visibleCase = await tx.screeningCase.findFirst({ where: { AND: [{ id: caseIdParam(req) }, caseVisibility(toCaseActor(req), clock.now())] }, select: { id: true } });
         if (!visibleCase) throw AppError.notFound('Case not found.');
-        const rows = await tx.referral.findMany({ where: { caseId: visibleCase.id, ...(cursor ? { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] } : {}) }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: query.limit + 1 });
+        const rows = await tx.referral.findMany({ where: { caseId: visibleCase.id, ...(cursor ? { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] } : {}) }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: query.limit + 1, include: { toProvider: true } });
         await record(tx, { actorType: ActorType.USER, actorId: req.user!.id, action: 'REFERRAL_LIST_READ', entityType: 'ScreeningCase', entityId: visibleCase.id }, clock);
         return rows;
       });
       const hasMore = page.length > query.limit;
       const rows = hasMore ? page.slice(0, query.limit) : page;
-      const items = rows.map((row) => ReferralDtoSchema.parse({ ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), respondedAt: row.respondedAt?.toISOString() ?? null }));
-      const last = rows[rows.length - 1];
-      res.status(200).json(makeCursorPageSchema(ReferralDtoSchema).parse({ items, nextCursor: hasMore && last ? encodeReferralCursor(last.createdAt, last.id) : null, updatedAt: clock.now().toISOString() }));
+      const last = rows.at(-1);
+      const pagination = { nextCursor: hasMore && last ? encodeReferralCursor(last.createdAt, last.id) : null, updatedAt: clock.now().toISOString() };
+      if (req.user!.role === 'PATIENT') {
+        res.status(200).json(makeCursorPageSchema(ReferralPatientSchema).parse({ ...pagination, items: rows.map(projectPatientReferral) }));
+      } else {
+        const items = rows.map(({ toProvider: _provider, ...row }) => ReferralDtoSchema.parse({
+          ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), respondedAt: row.respondedAt?.toISOString() ?? null,
+        }));
+        res.status(200).json(makeCursorPageSchema(ReferralDtoSchema).parse({ ...pagination, items }));
+      }
     } catch (error) { next(error); }
   });
 

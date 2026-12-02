@@ -1,3 +1,5 @@
+import { AppointmentPatientSchema } from '@careloop/shared';
+import { projectPatientAppointment } from '../cases/caseProjection';
 import { ActorType, CaseEventType, type PrismaClient } from '@prisma/client';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { AppointmentDtoSchema, CursorQuerySchema, makeCursorPageSchema, ReferralDtoSchema, RejectReferralRequestSchema, UuidSchema } from '@careloop/shared';
@@ -28,6 +30,16 @@ export function createReferralRouter(prisma: PrismaClient, clock: Clock, authent
         await record(tx, { actorType: ActorType.USER, actorId: req.user!.id, action: 'APPOINTMENT_LIST_READ', entityType: 'Referral', entityId: id }, clock);
         return rows;
       });
+      if (req.user!.role === 'PATIENT') {
+        const selected = result.slice(0, page.limit);
+        const last = selected.at(-1);
+        res.json(makeCursorPageSchema(AppointmentPatientSchema).parse({
+          items: selected.map(projectPatientAppointment),
+          nextCursor: result.length > page.limit && last ? encodeCursor(last.createdAt, last.id) : null,
+          updatedAt: clock.now().toISOString(),
+        }));
+        return;
+      }
       res.status(200).json(pageResponse(result, page.limit, clock.now(), AppointmentDtoSchema));
     } catch (error) { next(error); }
   });

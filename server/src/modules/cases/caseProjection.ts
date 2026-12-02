@@ -13,6 +13,7 @@ import {
   CaseDetailCoordinatorSchema,
   CaseDetailDoctorSchema,
   CaseDetailPatientSchema,
+  type CaseListItemPatient,
   CaseEventDtoPatientSchema,
   type PatientEventLabelKey,
   CaseEventDtoStaffSchema,
@@ -173,17 +174,11 @@ export function projectCaseForActor(
         (approvedExplanations[0]
           ? explanationDto(approvedExplanations[0])
           : null);
-      const patientCopy = currentPatientCopy(row);
       return CaseDetailPatientSchema.parse({
-        ...base,
-        pathway: row.pathway,
-        screeningType: row.screeningType,
-        statusLabel: patientCopy.label,
-        statusDescription: patientCopy.description,
+        ...projectPatientCaseListItem(row),
         approvedExplanation,
-        recommendedNextStep: row.recommendedNextStep,
-        referrals,
-        appointments,
+        referrals: row.referrals.map(projectPatientReferral),
+        appointments: row.referrals.flatMap((referral) => referral.appointments.map(projectPatientAppointment)),
         events: row.events.flatMap((event) => {
           const projected = projectPatientCaseEvent(event, row.state, row.closureReason);
           return projected ? [projected] : [];
@@ -272,6 +267,28 @@ function fullStaffFields(row: CaseProjectionRecord) {
     approved: { resultSummaryApproved: row.resultSummaryApproved, recommendedNextStep: row.recommendedNextStep, urgencyLabel: row.urgencyLabel },
     reviewReadiness: { draftComplete: draft.success, explanationsGenerated: current.some((item) => item.language === 'EN') && current.some((item) => item.language === 'AR'), explanationsApprovedEN: approvedEN, explanationsApprovedAR: approvedAR, resultReviewedDispatched: row.events.some((event) => event.type === 'NOTIFICATION_SENT' && (event.payload as Record<string, unknown> | null)?.templateKey === 'result_reviewed') },
   };
+}
+
+export function projectPatientCaseListItem(row: CaseListProjectionRecord): CaseListItemPatient {
+  return {
+    id: row.id,
+    state: row.state,
+    urgencyLabel: row.urgencyLabel,
+    closureReason: row.closureReason,
+    notifiedAt: iso(row.notifiedAt),
+    acknowledgedAt: iso(row.acknowledgedAt),
+    understandingConfirmedAt: iso(row.understandingConfirmedAt),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export function projectPatientReferral(row: { id: string; toProvider: { name: string; nameAr?: string | null }; status: CaseProjectionRecord['referrals'][number]['status'] }) {
+  return { id: row.id, toProvider: { name: row.toProvider.name, nameAr: row.toProvider.nameAr ?? null }, status: row.status };
+}
+
+export function projectPatientAppointment(row: CaseProjectionRecord['referrals'][number]['appointments'][number]) {
+  return { id: row.id, scheduledAt: row.scheduledAt.toISOString(), status: row.status, location: row.location };
 }
 
 export function projectCaseListItem(row: CaseListProjectionRecord, attention?: { level: 'LOW' | 'MEDIUM' | 'HIGH'; score: number }): CaseListItem {
@@ -475,22 +492,6 @@ function latestExplanationFor(
 ) {
   const match = explanations.find((explanation) => explanation.language === language);
   return match ? explanationDto(match) : null;
-}
-
-function currentPatientCopy(row: CaseProjectionRecord) {
-  if (row.state === 'CLOSED' && row.closureReason) {
-    return closureCopy[row.closureReason];
-  }
-  if (
-    row.state === 'APPOINTMENT_SCHEDULED' &&
-    row.events.some((event) => event.type === 'APPOINTMENT_RESCHEDULED')
-  ) {
-    return {
-      label: 'Appointment rescheduled',
-      description: 'Your appointment time has been updated.',
-    };
-  }
-  return stateCopy[row.state];
 }
 
 function jsonObject(value: Prisma.JsonValue | null): Record<string, unknown> | null {

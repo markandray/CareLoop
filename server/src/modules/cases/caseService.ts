@@ -9,6 +9,8 @@ import {
 } from '@prisma/client';
 import {
   CaseCursorPageSchema,
+  CaseCursorPagePatientSchema,
+  type CaseCursorPagePatient,
   CaseEventPatientCursorPageSchema,
   CaseEventDtoStaffSchema,
   CaseEventStaffCursorPageSchema,
@@ -31,6 +33,7 @@ import {
   caseListInclude,
   projectCaseForActor,
   projectCaseListItem,
+  projectPatientCaseListItem,
   projectReferralPacket,
   projectPatientCaseEvent,
   projectStaffCaseEvent,
@@ -165,6 +168,7 @@ export async function createCase(
       where: { id: created.id },
       include: caseDetailInclude,
     });
+    if (actor.role === 'PATIENT') return projectCaseForActor(row, actor);
     const snapshot = (await loadAttentionSnapshots(tx, [row], dependencies.clock.now())).get(row.id)!;
     return projectCaseForActor(row, actor, summarizeAttention(snapshot, dependencies.clock.now()));
   });
@@ -174,10 +178,10 @@ export async function listCases(
   dependencies: CaseServiceDependencies,
   actor: CaseActor,
   query: CaseListQuery,
-): Promise<CaseCursorPage> {
+): Promise<CaseCursorPage | CaseCursorPagePatient> {
   const parsed = CaseListQuerySchema.parse(query);
-  if (actor.role === 'PATIENT' && parsed.attentionOnly) {
-    throw AppError.forbidden('The attention-only worklist is available to staff roles only.');
+  if (actor.role === 'PATIENT' && (parsed.attentionOnly || parsed.ownerUserId)) {
+    throw AppError.forbidden('Staff case filters are unavailable to patients.');
   }
   const cursor = parsed.cursor ? decodeCursor(parsed.cursor) : undefined;
   const now = dependencies.clock.now();
@@ -206,6 +210,15 @@ export async function listCases(
       },
       dependencies.clock,
     );
+    if (actor.role === 'PATIENT') {
+      const selected = rows.slice(0, parsed.limit);
+      const last = selected.at(-1);
+      return CaseCursorPagePatientSchema.parse({
+        items: selected.map(projectPatientCaseListItem),
+        nextCursor: rows.length > parsed.limit && last ? encodeCursor(last) : null,
+        updatedAt: now.toISOString(),
+      });
+    }
     const snapshots = await loadAttentionSnapshots(tx, rows, now);
     const scored = rows.map((row) => ({ row, attention: summarizeAttention(snapshots.get(row.id)!, now) }));
     let candidates = parsed.attentionOnly
@@ -218,7 +231,7 @@ export async function listCases(
     const selected = candidates.slice(0, parsed.limit);
     const last = selected.at(-1)?.row;
     return CaseCursorPageSchema.parse({
-      items: selected.map(({ row, attention }) => projectCaseListItem(row, actor.role === 'PATIENT' ? undefined : attention)),
+      items: selected.map(({ row, attention }) => projectCaseListItem(row, attention)),
       nextCursor: hasMore && last ? encodeCursor(last) : null,
       updatedAt: dependencies.clock.now().toISOString(),
     });
@@ -255,6 +268,7 @@ export async function getCase(
       if (!referral) throw AppError.notFound('Case not found.');
       return projectReferralPacket(row, referral);
     }
+    if (actor.role === 'PATIENT') return projectCaseForActor(row, actor);
     const snapshot = (await loadAttentionSnapshots(tx, [row], now)).get(row.id)!;
     return projectCaseForActor(row, actor, summarizeAttention(snapshot, now));
   });

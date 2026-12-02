@@ -266,18 +266,42 @@ const CaseIdentityFields = {
   updatedAt: UtcTimestampSchema,
 };
 
-export const CaseDetailPatientSchema = StrictObject({
-  ...CaseIdentityFields,
-  pathway: z.string(),
-  screeningType: z.string(),
-  statusLabel: z.string(),
-  statusDescription: z.string(),
-  approvedExplanation: ExplanationDtoSchema.nullable(),
-  recommendedNextStep: z.string().nullable(),
-  referrals: z.array(ReferralSummarySchema),
-  appointments: z.array(AppointmentSummarySchema),
-  events: z.array(CaseEventDtoPatientSchema),
+export const CaseListItemPatientSchema = StrictObject({
+  id: CaseIdSchema,
+  state: CaseStateSchema,
+  urgencyLabel: UrgencySchema.nullable(),
+  closureReason: ClosureReasonSchema.nullable(),
+  notifiedAt: UtcTimestampSchema.nullable(),
+  acknowledgedAt: UtcTimestampSchema.nullable(),
+  understandingConfirmedAt: UtcTimestampSchema.nullable(),
+  createdAt: UtcTimestampSchema,
+  updatedAt: UtcTimestampSchema,
 });
+export type CaseListItemPatient = z.infer<typeof CaseListItemPatientSchema>;
+export const CaseCursorPagePatientSchema = makeCursorPageSchema(CaseListItemPatientSchema);
+export type CaseCursorPagePatient = z.infer<typeof CaseCursorPagePatientSchema>;
+
+export const ProviderNameSchema = StrictObject({ name: z.string(), nameAr: z.string().nullable() });
+
+export const ReferralPatientSchema = StrictObject({
+  id: UuidSchema,
+  toProvider: ProviderNameSchema,
+  status: ReferralStatusSchema,
+});
+
+export const AppointmentPatientSchema = StrictObject({
+  id: UuidSchema,
+  scheduledAt: UtcTimestampSchema,
+  status: AppointmentStatusSchema,
+  location: z.string().nullable(),
+});
+
+export const CaseDetailPatientSchema = CaseListItemPatientSchema.extend({
+  approvedExplanation: ExplanationDtoSchema.nullable(),
+  referrals: z.array(ReferralPatientSchema),
+  appointments: z.array(AppointmentPatientSchema),
+  events: z.array(CaseEventDtoPatientSchema),
+}).strict();
 export type CaseDetailPatient = z.infer<typeof CaseDetailPatientSchema>;
 
 export const ReviewDraftSummarySchema = StrictObject({
