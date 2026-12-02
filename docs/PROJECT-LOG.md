@@ -784,6 +784,48 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
+## T-302d — Progress
+
+- Added patient-specific case list, case detail, referral and appointment projections. The patient provider directory, consent records and session responses also omit internal provider IDs.
+- Standardized explanation responses and added a shared view with localized section headings. The receiving-provider packet omits the doctor note.
+- Restored the visible closed-case attention response with zero score and retained the open-case queue filter.
+- Added nullable Arabic provider display names and seeded all three provider names.
+- Updated the demo to create fifteen cases with the requested English and Arabic assignments and action-ready notifications and explanations.
+- Prisma generation, final client and server typechecks, targeted lint and the focused referral-packet schema check each returned `EXIT=0`. The initial root lint returned `EXIT=1` for two unused bindings. Both were removed. The initial production build returned `EXIT=1` for one of those bindings.
+- `npm test` returned `EXIT=0` with 270 passing tests before the final session-type and referral-packet fixes. `npm run test:db` returned `EXIT=1` with 211 passing and two failing out of 213. All new T-302d database scenarios passed. Both failures identified an extra doctor-note key in receiving-provider packets. The final schema and projection omit it, and the focused schema check passed.
+- Ready for owner verification. Run `npm run build`, `npm test`, and `npm run test:db` serially. Rebuild the local containers with `docker compose up -d --build`, then run `npm run demo:reset` against the disposable demo database.
+
+### D-063 — Names in patient responses (T-302d)
+
+**Decision:** Patient provider summaries contain canonical and Arabic display names. The consent portal submits the existing unique canonical name, while the API also accepts the legacy ID-based request.
+
+**Reason:** The portal can grant and revoke consent without receiving an internal provider ID.
+
+### D-064 — Read-time explanation compatibility (T-302d)
+
+**Decision:** Explicitly select explanation fields during projection. Map legacy section notes and plain-text rows into the current DTO. Keep the stored rows and their hashes.
+
+**Reason:** Existing approvals remain readable, and retired metadata stays out of responses. Receiving-provider packets keep their existing clinical-note boundary.
+
+### D-065 — Demo accounts and actions (T-302d)
+
+**Decision:** Acknowledge the stuck case during seeding and keep CL-1009 and CL-1004 unread. Leave understanding unconfirmed. The fixture accounts used by the seed receive an unknown password after the workflow is staged.
+
+**Reason:** Both portal logins can demonstrate their actions while CL-1006 still demonstrates the referral SLA in isolation.
+
+## T-302d — Tests
+
+- `patient HTTP responses recursively omit staff-only fields`
+- `every role receives structured explanation sections without the legacy review key`
+- `closed case returns zero attention and is absent from the queue`
+- `Arabic names appear in provider directory, case and referral summaries`
+- `demo portal accounts own exactly the specified cases and have unread notifications and approved explanations`
+- `demo seed refuses a second run and points to demo:reset` (existing regression retained)
+
+## T-302d — Limitations
+
+The production build and database suite ran once each. A clean full run after the final fixes remains owner verification. Demo reset and browser walkthrough were not executed. In the browser, verify CL-1009 in English and CL-1004 in Arabic for notification acknowledgement and “I understand,” Arabic provider names and RTL on CL-1011 and the consent page, and the doctor’s explanation and zero-attention cards on CL-1012. The Arabic provider display names are unreviewed.
+
 ## T-303a — Progress
 
 **2026-11-07** — Codex
@@ -792,7 +834,7 @@ T-303a implementation on `task/T-303a-doctor-worklist`: `git merge main` succeed
 
 *Next: Owner completes the docs/07 checklist after restarting the local stack; capture root build exit status and review intake-summary/review-draft API contract gap.*
 
-### D-063 — T-303a uses only mounted doctor DTOs and read (T-303a)
+### D-066 — T-303a uses only mounted doctor DTOs and read (T-303a)
 
 **Decision:** T-303a uses only mounted doctor DTOs and read APIs because server changes are out of scope; the missing preliminary intake summary/action and review-draft read contract are documented for follow-up
 
@@ -820,7 +862,7 @@ T-303p partial implementation on `task/T-303p-case-view`; merged `main` before t
 
 *Next: Ready for owner verification; run lint/build/unit tests and DB tests with Docker access, complete route tests and manual/browser walkthrough.*
 
-### D-064 — Confirmatory-result evidence records an explicit `NEEDS_REFERRAL` or `NOT_CONFIRMED` (T-303p)
+### D-067 — Confirmatory-result evidence records an explicit `NEEDS_REFERRAL` or `NOT_CONFIRMED` (T-303p)
 
 **Decision:** Confirmatory-result evidence records an explicit `NEEDS_REFERRAL` or `NOT_CONFIRMED` outcome; the two confirmation exit transitions require their matching outcome
 
@@ -834,25 +876,25 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-065 — Explanation = templates first, optional LLM, clinician approval (T-401)
+### D-068 — Explanation = templates first, optional LLM, clinician approval (T-401)
 
 **Decision:** Explanation = templates first, optional LLM, clinician approval
 
 **Reason:** Safe, works offline, defensible
 
-### D-066 — Explanation output is template-only by default; an optional (T-401)
+### D-069 — Explanation output is template-only by default; an optional (T-401)
 
 **Decision:** Explanation output is template-only by default; an optional provider remains behind the interface
 
 **Reason:** Provides safe, deterministic behavior without requiring an external service
 
-### D-067 — Arabic explanations show an inline banner and footer (T-401)
+### D-070 — Arabic explanations show an inline banner and footer (T-401)
 
 **Decision:** Arabic explanations show an inline banner and footer note stating the text is not clinically reviewed
 
 **Reason:** Makes the translation limitation visible where patients read the explanation
 
-### D-068 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
+### D-071 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
 
 **Decision:** Generated explanation output always declares `clinicallyReviewed: false`; Arabic also carries an explicit not-clinically-reviewed translation note. Notification DTOs continue to omit that boolean.
 
@@ -890,13 +932,13 @@ T-401b API completed on `task/T-401b-explanation-api`: merged `main` before work
 
 *Next: T-401 complete; continue with T-402 UI approval integration and owner review.*
 
-### D-069 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
+### D-072 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
 
 **Decision:** Persisted explanation rows carry the canonical structured-input SHA-256 hash; current approvals are those matching the case's present structured draft
 
 **Reason:** Retains stale drafts as history while making draft edits invalidate approvals without mutating prior explanation rows
 
-### D-070 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
+### D-073 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
 
 **Decision:** Explanation history is indexed, not unique, by `(caseId, language, createdAt)`
 
@@ -910,7 +952,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-071 — Rate metrics restricted to cases created > 30 (T-403)
+### D-074 — Rate metrics restricted to cases created > 30 (T-403)
 
 **Decision:** Rate metrics restricted to cases created > 30 days ago or closed cases
 
@@ -940,7 +982,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-072 — Local Docker is the primary hosting path, decided (T-702)
+### D-075 — Local Docker is the primary hosting path, decided (T-702)
 
 **Decision:** Local Docker is the primary hosting path, decided on Day 18
 
@@ -954,7 +996,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-073 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
+### D-076 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
 
 **Decision:** Demo pathway is “Adult comprehensive screening, abnormal finding”
 
@@ -976,13 +1018,13 @@ T-703a completed on `task/T-703a-demo-seed`; merged `main` before implementation
 
 *Next: Owner reviews the seeded workflow and demo-account map; clock advance remains a presentation-stage action.*
 
-### D-074 — T-703a adds demo patient accounts through the existing (T-703a)
+### D-077 — T-703a adds demo patient accounts through the existing (T-703a)
 
 **Decision:** T-703a adds demo patient accounts through the existing seed upsert helper because `POST /patients` is listed in docs/05 but has no mounted implementation
 
 **Reason:** Keeps the requested HTTP demo workflow on real endpoints while reusing the established account/patient upsert for the missing create-patient action; the API contract mismatch is recorded in docs/05
 
-### D-075 — `npm run demo:reset` may destructively reset only a (T-703a)
+### D-078 — `npm run demo:reset` may destructively reset only a (T-703a)
 
 **Decision:** `npm run demo:reset` may destructively reset only a non-production database when `ALLOW_DEMO_RESET=true`; local Compose enables the flag and the script prints the database name first
 
