@@ -77,7 +77,7 @@ export function ShellLayout({
 
       {/* Main Header */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
-        <div className="ps-3 pe-3 sm:ps-6 sm:pe-6 min-h-16 py-2 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="ps-3 pe-3 sm:ps-6 sm:pe-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {/* Mobile menu button */}
             <button
@@ -107,18 +107,18 @@ export function ShellLayout({
               <span dir="ltr" className="text-lg sm:text-xl font-bold tracking-tight text-teal-800 whitespace-nowrap">
                 CareLoop
               </span>
-              <span className="hidden sm:inline-block rounded-md bg-teal-50 ps-2 pe-2 py-0.5 text-xs font-medium text-teal-800 border border-teal-200 whitespace-nowrap">
+              <span className="hidden sm:inline-block rounded-md bg-teal-50 ps-2 pe-2 py-0.5 text-xs font-medium text-teal-800 border border-teal-200 truncate">
                 {t('taglineShort')}
               </span>
             </Link>
           </div>
 
           {/* User info, actions and logout */}
-          <div className="flex items-center gap-2 sm:gap-4 min-w-0 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0 max-w-full flex-wrap sm:flex-nowrap">
             <PatientLanguageToggle />
             {headerAction}
 
-            <div className="hidden sm:flex flex-col text-end min-w-0">
+            <div className="hidden sm:flex flex-col text-end min-w-0 max-w-xs">
               <span className="text-sm font-semibold text-slate-900 leading-tight truncate">
                 <bdi>{user.name}</bdi>
               </span>
@@ -128,7 +128,8 @@ export function ShellLayout({
                 </span>
                 {providerName && (
                   <span
-                    className="text-slate-600 truncate max-w-[160px] lg:max-w-[260px]"
+                    role="group"
+                    className="min-w-0 text-slate-600 truncate max-w-[160px] lg:max-w-[260px]"
                     title={providerName}
                     aria-label={`${t('provider')}: ${providerName}`}
                   >
@@ -213,11 +214,12 @@ export function ShellLayout({
             <div className="relative flex-1 flex flex-col max-w-xs w-full bg-white shadow-xl z-50">
               <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900 break-words"><bdi>{user.name}</bdi></p>
+                  <p className="text-sm font-bold text-slate-900 [overflow-wrap:anywhere]"><bdi>{user.name}</bdi></p>
                   <p className="text-xs text-slate-500">{roleLabel}</p>
                   {providerName && (
                     <p
-                      className="mt-0.5 text-xs text-slate-600 break-words"
+                      role="group"
+                      className="mt-0.5 text-xs text-slate-600 [overflow-wrap:anywhere]"
                       title={providerName}
                       aria-label={`${t('provider')}: ${providerName}`}
                     >

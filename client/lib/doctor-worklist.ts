@@ -45,8 +45,8 @@ function relativeDuration(milliseconds: number): string {
   return `${days} day${days === 1 ? '' : 's'}`;
 }
 
-export function formatDueTime(dueAt: string | null, now: string): { relative: string; overdue: boolean; dubai: string } {
-  if (!dueAt) return { relative: 'No due date', overdue: false, dubai: 'No due date' };
+export function formatDueTime({ state, dueAt }: Pick<CaseListItem, 'state' | 'dueAt'>, now: string): { relative: string; overdue: boolean; dubai: string | null } {
+  if (state === 'CLOSED' || !dueAt) return { relative: 'No due date', overdue: false, dubai: null };
   const overdue = Date.parse(dueAt) < Date.parse(now);
   const relative = `${overdue ? 'Overdue by' : 'Due in'} ${relativeDuration(Date.parse(dueAt) - Date.parse(now))}`;
   const dubai = new Intl.DateTimeFormat('en-GB-u-nu-latn', {

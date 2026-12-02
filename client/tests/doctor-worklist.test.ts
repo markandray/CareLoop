@@ -24,9 +24,18 @@ describe('doctor worklist helpers', () => {
 
   it('formats due/overdue relative to fixed server time and in Dubai time', () => {
     const now = '2026-03-29T00:30:00.000Z';
-    expect(formatDueTime('2026-03-29T00:00:00.000Z', now)).toEqual({ relative: 'Overdue by 30 min', overdue: true, dubai: '29 Mar 2026, 04:00' });
-    expect(formatDueTime('2026-03-29T01:30:00.000Z', now).relative).toBe('Due in 1 hr');
-    expect(formatDueTime(null, now).overdue).toBe(false);
+    expect(formatDueTime({ state: 'NEW', dueAt: '2026-03-29T00:00:00.000Z' }, now)).toEqual({ relative: 'Overdue by 30 min', overdue: true, dubai: '29 Mar 2026, 04:00' });
+    expect(formatDueTime({ state: 'NEW', dueAt: '2026-03-29T01:30:00.000Z' }, now).relative).toBe('Due in 1 hr');
+
+  });
+
+  it('returns one due-date label for missing dates and closed cases with a stored deadline', () => {
+    const now = '2026-03-29T00:30:00.000Z';
+    const noDueDate = { relative: 'No due date', overdue: false, dubai: null };
+    expect(formatDueTime({ state: 'NEW', dueAt: null }, now)).toEqual(noDueDate);
+    expect(formatDueTime({ state: 'CLOSED', dueAt: null }, now)).toEqual(noDueDate);
+    expect(formatDueTime({ state: 'CLOSED', dueAt: '2026-03-29T00:00:00.000Z' }, now))
+      .toEqual(noDueDate);
   });
 
   it('sorts by attention descending, then due time, with null dates last', () => {

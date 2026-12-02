@@ -71,7 +71,7 @@ function IncomingReferralsList({
       {visiblePackets.map((packet) => (
         <li key={packet.referralId} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
+            <div className="min-w-0 [overflow-wrap:anywhere]">
               <Link
                 href={`/doctor/cases/${encodeURIComponent(packet.caseId)}`}
                 className="font-semibold text-teal-900 underline decoration-teal-300 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
@@ -86,10 +86,10 @@ function IncomingReferralsList({
               <Badge variant={packet.status === 'ACCEPTED' ? 'info' : packet.status === 'REJECTED' ? 'danger' : 'warning'}>{packet.status}</Badge>
             </div>
           </div>
-          <dl className="mt-3 grid gap-2 text-xs text-slate-700 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="mt-3 grid grid-cols-1 gap-2 text-xs text-slate-700 [overflow-wrap:anywhere] sm:grid-cols-2 lg:grid-cols-4">
             <div><dt className="font-semibold">Urgency</dt><dd>{packet.urgencyLabel}</dd></div>
             <div><dt className="font-semibold">Referral status</dt><dd>{packet.status}</dd></div>
-            <div><dt className="font-semibold">Receiving provider</dt><dd className="break-words">{packet.receivingProvider.name}</dd></div>
+            <div><dt className="font-semibold">Receiving provider</dt><dd><bdi>{packet.receivingProvider.name}</bdi></dd></div>
             <div><dt className="font-semibold">Appointments</dt><dd>{formatReferralAppointmentSummary(packet.appointments)}</dd></div>
           </dl>
         </li>
@@ -119,10 +119,10 @@ function DoctorWorklist() {
       if (nextCursor) query.set('cursor', nextCursor);
       const [casePage, attentionPage] = await Promise.all([
         apiFetch<CaseCursorPage>(`/api/v1/cases?${query}`, { method: 'GET', schema: CaseCursorPageSchema }),
-        apiFetch<AttentionQueuePage>('/api/v1/attention/cases?limit=100', { method: 'GET', schema: AttentionQueuePageSchema }),
+        apiFetch<AttentionQueuePage>('/api/v1/attention/cases?limit=100', { method: 'GET', schema: AttentionQueuePageSchema }).catch(() => null),
       ]);
       const attentionById = new Map(
-        attentionPage.items.map((item) => [item.caseId, { level: item.attentionLevel, score: item.score }]),
+        attentionPage?.items.map((item) => [item.caseId, { level: item.attentionLevel, score: item.score }]),
       );
       const enriched = casePage.items.map((item) => ({
         ...item,
@@ -153,7 +153,7 @@ function DoctorWorklist() {
       setIncomingPackets((existing) => (append ? [...existing, ...packetItems] : packetItems));
       setCursor(casePage.nextCursor);
       setHasMore(Boolean(casePage.nextCursor));
-      setServerNow(attentionPage.updatedAt);
+      setServerNow(attentionPage?.updatedAt ?? null);
       setError(null);
     } catch {
       setError('We could not load the worklist. Check your connection and try again.');
@@ -237,8 +237,8 @@ function DoctorWorklist() {
           </div>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-xs font-semibold text-slate-700">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="min-w-0 space-y-1 text-xs font-semibold text-slate-700">
             Search this provider page
             <input
               value={search}
@@ -247,7 +247,7 @@ function DoctorWorklist() {
               className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700"
             />
           </label>
-          <label className="space-y-1 text-xs font-semibold text-slate-700">
+          <label className="min-w-0 space-y-1 text-xs font-semibold text-slate-700">
             Urgency
             <select
               value={urgency}
@@ -283,7 +283,7 @@ function DoctorWorklist() {
         ) : (
           <ul className="space-y-3">
             {visibleRows.map((row) => {
-              const due = formatDueTime(row.dueAt, serverNow ?? row.updatedAt);
+              const due = formatDueTime(row, serverNow ?? row.updatedAt);
               const owner =
                 row.owner.kind === 'USER'
                   ? row.owner.name
@@ -293,7 +293,7 @@ function DoctorWorklist() {
               return (
                 <li key={row.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
                       <Link
                         href={`/doctor/cases/${encodeURIComponent(row.id)}`}
                         className="font-semibold text-teal-900 underline decoration-teal-300 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
@@ -308,20 +308,20 @@ function DoctorWorklist() {
                       <AttentionBadge level={row.attention?.level ?? 'LOW'} score={row.attention?.score ?? 0} />
                     </div>
                   </div>
-                  <dl className="mt-3 grid gap-2 text-xs text-slate-700 sm:grid-cols-2 lg:grid-cols-4">
+                  <dl className="mt-3 grid grid-cols-1 gap-2 text-xs text-slate-700 [overflow-wrap:anywhere] sm:grid-cols-2 lg:grid-cols-4">
                     <div>
                       <dt className="font-semibold">Urgency</dt>
                       <dd>{row.urgencyLabel ?? `Intake ${row.detail.intakeUrgency} · awaiting clinician confirmation`}</dd>
                     </div>
                     <div>
                       <dt className="font-semibold">Owner</dt>
-                      <dd>{owner}</dd>
+                      <dd><bdi>{owner}</bdi></dd>
                     </div>
                     <div>
                       <dt className="font-semibold">Due</dt>
                       <dd className={due.overdue ? 'font-semibold text-rose-800' : ''}>
                         {due.relative}
-                        <span className="block font-normal text-slate-500">{due.dubai} (Asia/Dubai)</span>
+                        {due.dubai && <span className="block font-normal text-slate-500">{due.dubai} (Asia/Dubai)</span>}
                       </dd>
                     </div>
                     <div>

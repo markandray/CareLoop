@@ -120,7 +120,7 @@ function SectionLoadError() {
 function ReferralPacketView({ packet }: { packet: ReferralPacket }) {
   return (
     <ShellLayout>
-      <div className="space-y-5">
+      <div className="space-y-5 [overflow-wrap:anywhere]">
         <Link href="/doctor" className="text-sm font-medium text-teal-900 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">
           Back to worklist
         </Link>
@@ -134,7 +134,7 @@ function ReferralPacketView({ packet }: { packet: ReferralPacket }) {
               <p className="mt-1 text-sm text-slate-700">
                 <bdi>{packet.patient.name}</bdi> · MRN <bdi>{packet.patient.syntheticMrn}</bdi>
               </p>
-              <p className="text-xs text-slate-500">{packet.receivingProvider.name}</p>
+              <p className="text-xs text-slate-500"><bdi>{packet.receivingProvider.name}</bdi></p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Badge variant={packet.urgencyLabel === 'URGENT' ? 'danger' : 'neutral'}>{packet.urgencyLabel}</Badge>
@@ -147,7 +147,7 @@ function ReferralPacketView({ packet }: { packet: ReferralPacket }) {
             <div><dt className="text-xs font-semibold text-slate-500">MRN</dt><dd><bdi>{packet.patient.syntheticMrn}</bdi></dd></div>
             <div><dt className="text-xs font-semibold text-slate-500">Preferred language / channel</dt><dd>{packet.patient.preferredLanguage} · {packet.patient.preferredChannel}</dd></div>
             <div><dt className="text-xs font-semibold text-slate-500">Urgency</dt><dd>{packet.urgencyLabel}</dd></div>
-            <div><dt className="text-xs font-semibold text-slate-500">Receiving provider</dt><dd>{packet.receivingProvider.name}</dd></div>
+            <div><dt className="text-xs font-semibold text-slate-500">Receiving provider</dt><dd><bdi>{packet.receivingProvider.name}</bdi></dd></div>
             <div>
               <dt className="text-xs font-semibold text-slate-500">Status</dt>
               <dd>
@@ -332,13 +332,13 @@ function DoctorCaseDetail() {
     : detail.owner.kind === 'QUEUE'
       ? `${detail.owner.role} queue`
       : 'Unassigned';
-  const due = formatDueTime(detail.dueAt, now ?? attentionState.data?.updatedAt ?? detail.updatedAt);
+  const due = formatDueTime(detail, now ?? attentionState.data?.updatedAt ?? detail.updatedAt);
   const closedAttentionMessage = getClosedCaseAttentionMessage(detail.state);
   const intakeDisplay = getIntakeDisplayFields(detail.intake);
 
   return (
     <ShellLayout>
-      <div className="space-y-5">
+      <div className="space-y-5 [overflow-wrap:anywhere]">
         <Link href="/doctor" className="text-sm font-medium text-teal-900 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">
           Back to worklist
         </Link>
@@ -355,9 +355,9 @@ function DoctorCaseDetail() {
             </div>
           </div>
           <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            <div><dt className="text-xs font-semibold text-slate-500">Urgency</dt><dd>Intake {detail.intakeUrgency}; confirmed {detail.urgencyLabel ?? 'not set'}</dd></div>
+            <div><dt className="text-xs font-semibold text-slate-500">Urgency</dt><dd>Intake {intakeDisplay.intakeUrgency}; confirmed {detail.urgencyLabel ?? 'not set'}</dd></div>
             <div><dt className="text-xs font-semibold text-slate-500">Owner</dt><dd><bdi>{owner}</bdi></dd></div>
-            <div><dt className="text-xs font-semibold text-slate-500">Due</dt><dd className={due.overdue ? 'font-semibold text-rose-800' : ''}>{due.relative} · {due.dubai} (Asia/Dubai)</dd></div>
+            <div><dt className="text-xs font-semibold text-slate-500">Due</dt><dd className={due.overdue ? 'font-semibold text-rose-800' : ''}>{due.relative}{due.dubai && ` · ${due.dubai} (Asia/Dubai)`}</dd></div>
             <div><dt className="text-xs font-semibold text-slate-500">Escalation</dt><dd>{detail.escalationLevel === 'LEVEL_0' ? 'None' : detail.escalationLevel.replace('_', ' ')}</dd></div>
             <div><dt className="text-xs font-semibold text-slate-500">Pathway</dt><dd>{detail.pathway}</dd></div>
             <div><dt className="text-xs font-semibold text-slate-500">Screening type</dt><dd>{detail.screeningType}</dd></div>
@@ -381,16 +381,16 @@ function DoctorCaseDetail() {
           subtitle={attentionState.data?.label ?? 'Operational workflow rule, not a clinical risk assessment.'}
           headingLevel={2}
         >
-          {attentionState.status === 'loading' ? (
-            <div className="flex justify-center py-4"><Spinner label="Loading attention…" /></div>
-          ) : attentionState.status === 'error' ? (
-            <SectionLoadError />
-          ) : closedAttentionMessage ? (
+          {closedAttentionMessage ? (
             <div className="space-y-3">
               <p><AttentionBadge level={detail.attention.level} score={detail.attention.score} /></p>
               <p className="text-sm font-medium text-slate-800">{closedAttentionMessage}</p>
-              <p className="text-xs font-semibold text-slate-800">Operational workflow rule, not a clinical risk assessment.</p>
+              {attentionState.status === 'error' && <SectionLoadError />}
             </div>
+          ) : attentionState.status === 'loading' ? (
+            <div className="flex justify-center py-4"><Spinner label="Loading attention…" /></div>
+          ) : attentionState.status === 'error' ? (
+            <SectionLoadError />
           ) : (
             <div className="space-y-3">
               <p><AttentionBadge level={detail.attention.level} score={detail.attention.score} /></p>
