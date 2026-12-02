@@ -55,21 +55,23 @@ npm run seed
 npm run seed:demo
 ```
 
-`seed:demo` logs in using the seeded accounts and stores each login cookie for its API calls. It creates fourteen synthetic cases and prints the case IDs, states, urgency, provider, suggested login, and the stuck case ID. It refuses a second run; recreate the demo with `npm run demo:reset`. That command prints the configured database name, then destroys **all data in that development database**, reapplies migrations, seeds the demo accounts, and recreates the scenario. It requires `ALLOW_DEMO_RESET=true` and is blocked when `NODE_ENV=production`. Compose enables this flag for local development. Never point it at a database containing data you need.
+`seed:demo` logs in using the seeded accounts and stores each login cookie for its API calls. It creates fifteen synthetic cases and prints the case IDs, states, urgency, provider, suggested login, and the stuck case ID. It refuses a second run; recreate the demo with `npm run demo:reset`. That command prints the configured database name, then destroys **all data in that development database**, reapplies migrations, seeds the demo accounts, and recreates the scenario. It requires `ALLOW_DEMO_RESET=true` and is blocked when `NODE_ENV=production`. Compose enables this flag for local development. Never point it at a database containing data you need.
 
 Use the configured `DEMO_PASSWORD` (example: `CareLoopDemo2026!`) for all accounts. The seeded cases can be inspected with these accounts:
 
-| Scenario | Account |
-|---|---|
-| Urgent, unassigned NEW case; saved-draft NEW case | `admin@careloop.local` or the corresponding patient account |
-| Reviewed but not dispatched; reviewed and dispatched | `coordinator.screening@careloop.local` / `coordinator.hospital@careloop.local` |
-| Confirmation pending; rejected referral awaiting reassignment | `coordinator.screening@careloop.local` |
-| Stuck cross-provider referral | `coordinator.hospital@careloop.local` (receiving provider); the script prints its case ID |
-| Accepted referral, scheduled appointment, missed appointment | `coordinator.screening@careloop.local` |
-| Care started and closed examples | `doctor.screening@careloop.local` |
-| Patient explanation and acknowledgement | `patient.en@careloop.local`, `patient.ar@careloop.local` |
+| Cases | Scenario | Account |
+|---|---|---|
+| CL-1001, CL-1002, CL-1015 | Urgent unassigned NEW, NEW with a saved draft, and NEW with no draft | `admin@careloop.local`; CL-1002 also appears for `patient.ar@careloop.local` |
+| CL-1003, CL-1004 | Reviewed awaiting dispatch, and reviewed with a sent notification | Screening and hospital coordinators respectively; CL-1004 also appears for `patient.ar@careloop.local` |
+| CL-1005, CL-1007 | Confirmation pending, and rejected referral | `coordinator.screening@careloop.local` |
+| CL-1006 | Stuck cross-provider referral | `coordinator.hospital@careloop.local` and `patient.en@careloop.local` |
+| CL-1008, CL-1009, CL-1010 | Accepted referral, scheduled appointment, and missed appointment | `coordinator.screening@careloop.local`; CL-1009 also appears for `patient.en@careloop.local` |
+| CL-1011, CL-1012, CL-1013 | Care started, care completed and closed, and care declined and closed | `doctor.screening@careloop.local`; CL-1011 also appears for `patient.ar@careloop.local` and CL-1012 for `patient.en@careloop.local` |
+| CL-1014 | Failed contact attempts | `coordinator.screening@careloop.local` |
 
-The stuck case is left at `REFERRAL_PENDING` with active cross-provider consent and an untouched pending referral. Do not advance the demo clock in the seed. During the presentation, the admin advances it by 25 hours total; the urgent referral's 24-hour illustrative acceptance SLA has just been exceeded, so attention is MEDIUM with score 45 and the sweep raises LEVEL_1. Advancing to 72 hours total (47 more hours) makes attention HIGH with score 65 and raises LEVEL_2. At 96 hours total the sweep raises LEVEL_3. The coordinator at the receiving provider sees the case throughout. Operational attention is not a clinical risk assessment.
+Each patient login has an unread notification and an approved explanation. Use CL-1009 in English or CL-1004 in Arabic to acknowledge a notification and try “I understand.”
+
+CL-1006 belongs to the English portal patient and is left at `REFERRAL_PENDING` with active cross-provider consent and an untouched pending referral. Do not advance the demo clock in the seed. During the presentation, the admin advances it by 25 hours total; the urgent referral's 24-hour illustrative acceptance SLA has just been exceeded, so attention is MEDIUM with score 45 and the sweep raises LEVEL_1. Advancing to 72 hours total (47 more hours) makes attention HIGH with score 65 and raises LEVEL_2. At 96 hours total the sweep raises LEVEL_3. The coordinator at the receiving provider sees the case throughout. Operational attention is not a clinical risk assessment.
 
 ## Auth curl examples
 
