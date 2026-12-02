@@ -85,7 +85,7 @@ function AdminDashboard() {
             <dl className="space-y-2 text-xs">
               <div className="flex justify-between">
                 <dt className="text-slate-500">Name:</dt>
-                <dd className="font-semibold text-slate-800">{user?.name}</dd>
+                <dd className="font-semibold text-slate-800"><bdi>{user?.name}</bdi></dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-slate-500">Email:</dt>
@@ -146,7 +146,7 @@ function AdminDashboard() {
               {attentionData.items.map((item) => (
                 <tr key={item.caseId} className="hover:bg-slate-50 transition-colors">
                   <td className="ps-4 pe-4 py-3 font-semibold text-slate-900">
-                    {item.caseId}
+                    <bdi>{item.caseId}</bdi>
                   </td>
                   <td className="ps-4 pe-4 py-3">
                     <AttentionBadge level={item.attentionLevel} score={item.score} />

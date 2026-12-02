@@ -8,6 +8,7 @@ export const en = {
   // App
   appName: 'CareLoop',
   tagline: 'Screening-to-care coordination platform',
+  taglineShort: 'Screening-to-Care',
   loading: 'Loading...',
   logout: 'Logout',
   role: 'Role',
@@ -74,6 +75,9 @@ export const en = {
     'Operational workflow rule, not a clinical risk assessment.',
 
   // Navigation
+  nav_heading: 'Navigation',
+  nav_openMenu: 'Toggle navigation menu',
+  nav_closeMenu: 'Close navigation menu',
   nav_casesAndTracker: 'Cases & Care Status',
   nav_notifications: 'Notifications',
   nav_consent: 'Data Consent',
@@ -82,12 +86,15 @@ export const en = {
   nav_attentionQueue: 'Attention Queue',
   nav_referrals: 'Incoming Referrals',
   nav_allCases: 'All Cases',
+  nav_dispatchOutbox: 'Dispatch Outbox',
   nav_appointments: 'Appointments',
   nav_operationalKpis: 'Operational KPIs',
+  nav_attentionEscalations: 'Attention & Escalations',
   nav_casesDirectory: 'Cases Directory',
   nav_cohortSimulation: 'Cohort Simulation',
   nav_auditTrail: 'Audit Trail',
   nav_planned: 'Planned',
+  nav_comingSoon: 'Coming soon',
 
   // Landing / Overview
   landing_welcome: 'Welcome back',

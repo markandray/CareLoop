@@ -3,48 +3,13 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { Role } from '@careloop/shared';
 import { useSession } from '../lib/session';
 import { getProviderName } from '../lib/providers';
-import { PatientLanguageToggle } from '../lib/i18n/context';
-import { useT } from '../lib/i18n/context';
+import { getVisibleRoleNavItems } from '../lib/shell-nav';
+import { PatientLanguageToggle, useT } from '../lib/i18n/context';
 import { DemoClockBanner } from './DemoClockBanner';
 import { countUnreadNotifications } from '../lib/patient-portal';
 import { loadPatientNotifications, PATIENT_NOTIFICATIONS_CHANGED_EVENT } from '../lib/patient-notifications';
-
-interface NavItem {
-  label: string;
-  href: string;
-  isPlanned?: boolean;
-}
-
-const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
-  PATIENT: [
-    { label: 'Cases & Care Status', href: '/patient' },
-    { label: 'Notifications', href: '/patient/notifications' },
-    { label: 'Data Consent', href: '/patient/consent' },
-    { label: 'Clinical Consults', href: '/patient/consults', isPlanned: true },
-  ],
-  DOCTOR: [
-    { label: 'Clinical Worklist', href: '/doctor' },
-    { label: 'Attention Queue', href: '/doctor/attention', isPlanned: true },
-    { label: 'Incoming Referrals', href: '/doctor/referrals', isPlanned: true },
-    { label: 'Case Consults', href: '/doctor/consults', isPlanned: true },
-  ],
-  COORDINATOR: [
-    { label: 'Attention Queue', href: '/coordinator' },
-    { label: 'All Cases', href: '/coordinator/cases', isPlanned: true },
-    { label: 'Dispatch Outbox', href: '/coordinator/notifications', isPlanned: true },
-    { label: 'Appointments', href: '/coordinator/appointments', isPlanned: true },
-  ],
-  ADMIN: [
-    { label: 'Operational KPIs', href: '/admin' },
-    { label: 'Attention & Escalations', href: '/admin/attention', isPlanned: true },
-    { label: 'Cases Directory', href: '/admin/cases', isPlanned: true },
-    { label: 'Cohort Simulation', href: '/admin/simulation', isPlanned: true },
-    { label: 'Audit Trail', href: '/admin/audit', isPlanned: true },
-  ],
-};
 
 export function ShellLayout({
   children,
@@ -54,7 +19,7 @@ export function ShellLayout({
   headerAction?: React.ReactNode;
 }) {
   const { user, logout } = useSession();
-  const { t } = useT();
+  const { t, language } = useT();
   const pathname = usePathname();
   const [providerName, setProviderName] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -63,7 +28,7 @@ export function ShellLayout({
   useEffect(() => {
     let isMounted = true;
     if (user?.providerId) {
-      void getProviderName(user.providerId).then((name) => {
+      void getProviderName(user.providerId, language).then((name) => {
         if (isMounted) setProviderName(name);
       });
     } else {
@@ -72,7 +37,7 @@ export function ShellLayout({
     return () => {
       isMounted = false;
     };
-  }, [user?.providerId]);
+  }, [user?.providerId, language]);
 
   useEffect(() => {
     if (user?.role !== 'PATIENT') {
@@ -103,22 +68,23 @@ export function ShellLayout({
     return <>{children}</>;
   }
 
-  const navItems = ROLE_NAV_ITEMS[user.role] ?? [];
+  const navItems = getVisibleRoleNavItems(user.role);
+  const roleLabel = t(`role_${user.role}`);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col min-w-[360px]">
+    <div className="min-h-screen bg-slate-50 flex flex-col">
       <DemoClockBanner />
 
       {/* Main Header */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
-        <div className="ps-4 pe-4 sm:ps-6 sm:pe-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <div className="ps-3 pe-3 sm:ps-6 sm:pe-6 min-h-16 py-2 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {/* Mobile menu button */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden inline-flex items-center justify-center p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
-              aria-label="Toggle navigation menu"
+              className="md:hidden inline-flex items-center justify-center p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 shrink-0"
+              aria-label={t('nav_openMenu')}
               aria-expanded={mobileMenuOpen}
             >
               <svg
@@ -137,32 +103,36 @@ export function ShellLayout({
               </svg>
             </button>
 
-            <Link href="/" className="flex items-center gap-2">
-              <span className="text-xl font-bold tracking-tight text-teal-800">
+            <Link href="/" className="flex items-center gap-2 min-w-0">
+              <span dir="ltr" className="text-lg sm:text-xl font-bold tracking-tight text-teal-800 whitespace-nowrap">
                 CareLoop
               </span>
-              <span className="hidden sm:inline-block rounded-md bg-teal-50 ps-2 pe-2 py-0.5 text-xs font-medium text-teal-800 border border-teal-200">
-                Screening-to-Care
+              <span className="hidden sm:inline-block rounded-md bg-teal-50 ps-2 pe-2 py-0.5 text-xs font-medium text-teal-800 border border-teal-200 whitespace-nowrap">
+                {t('taglineShort')}
               </span>
             </Link>
           </div>
 
           {/* User info, actions and logout */}
-          <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0 shrink-0">
             <PatientLanguageToggle />
             {headerAction}
 
-            <div className="hidden sm:flex flex-col text-end">
-              <span className="text-sm font-semibold text-slate-900 leading-tight">
-                {user.name}
+            <div className="hidden sm:flex flex-col text-end min-w-0">
+              <span className="text-sm font-semibold text-slate-900 leading-tight truncate">
+                <bdi>{user.name}</bdi>
               </span>
-              <div className="flex items-center gap-1.5 justify-end text-xs text-slate-500">
-                <span className="inline-flex items-center rounded bg-slate-100 ps-1.5 pe-1.5 py-0.5 text-[11px] font-medium text-slate-700">
-                  {user.role}
+              <div className="flex items-center gap-1.5 justify-end text-xs text-slate-500 min-w-0">
+                <span className="inline-flex items-center rounded bg-slate-100 ps-1.5 pe-1.5 py-0.5 text-[11px] font-medium text-slate-700 shrink-0">
+                  {roleLabel}
                 </span>
                 {providerName && (
-                  <span className="text-slate-600 truncate max-w-[140px]" title={providerName}>
-                    • {providerName}
+                  <span
+                    className="text-slate-600 truncate max-w-[160px] lg:max-w-[260px]"
+                    title={providerName}
+                    aria-label={`${t('provider')}: ${providerName}`}
+                  >
+                    • <bdi>{providerName}</bdi>
                   </span>
                 )}
               </div>
@@ -171,40 +141,39 @@ export function ShellLayout({
             <button
               type="button"
               onClick={() => void logout()}
-              className="rounded-lg border border-slate-300 bg-white ps-3 pe-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 transition-colors"
+              className="rounded-lg border border-slate-300 bg-white ps-2.5 pe-2.5 sm:ps-3 sm:pe-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 transition-colors whitespace-nowrap shrink-0"
             >
-              Logout
+              {t('logout')}
             </button>
           </div>
         </div>
       </header>
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         {/* Desktop Sidebar */}
         <aside className="hidden md:block w-64 bg-white border-e border-slate-200 shrink-0">
           <div className="p-4 ps-4 pe-4">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 ps-3 pe-3 mb-2">
-              Navigation
+              {t('nav_heading')}
             </p>
             <nav className="space-y-1">
               {navItems.map((item) => {
                 const isActive = pathname === item.href || (item.href === '/patient' && pathname.startsWith('/patient/cases/'));
-                const label = user.role === 'PATIENT' && item.href === '/patient'
-                  ? t('nav_casesAndTracker')
-                  : user.role === 'PATIENT' && item.href === '/patient/notifications'
-                    ? t('nav_notifications')
-                    : user.role === 'PATIENT' && item.href === '/patient/consent'
-                      ? t('nav_consent')
-                    : item.label;
+                const label = t(item.labelKey);
                 return (
                   <div key={item.href}>
                     {item.isPlanned ? (
-                      <div className="flex items-center justify-between rounded-lg ps-3 pe-3 py-2 text-sm font-medium text-slate-400 cursor-not-allowed">
+                      <button
+                        type="button"
+                        disabled
+                        aria-disabled="true"
+                        className="flex w-full items-center justify-between gap-2 rounded-lg ps-3 pe-3 py-2 text-sm font-medium text-slate-400 cursor-not-allowed text-start"
+                      >
                         <span>{label}</span>
-                        <span className="text-[10px] uppercase font-semibold bg-slate-100 text-slate-500 rounded ps-1.5 pe-1.5 py-0.5">
-                          Planned
+                        <span className="text-[10px] uppercase font-semibold bg-slate-100 text-slate-500 rounded ps-1.5 pe-1.5 py-0.5 shrink-0">
+                          {t('nav_comingSoon')}
                         </span>
-                      </div>
+                      </button>
                     ) : (
                       <Link
                         href={item.href}
@@ -216,7 +185,9 @@ export function ShellLayout({
                         }`}
                       >
                         <span>{label}</span>
-                        {user.role === 'PATIENT' && item.href === '/patient/notifications' && unreadCount > 0 && <span className="rounded-full border border-slate-400 px-2 py-0.5 text-xs font-semibold">{unreadCount}</span>}
+                        {user.role === 'PATIENT' && item.href === '/patient/notifications' && unreadCount > 0 && (
+                          <span className="rounded-full border border-slate-400 px-2 py-0.5 text-xs font-semibold">{unreadCount}</span>
+                        )}
                         {isActive && (
                           <span className="h-1.5 w-1.5 rounded-full bg-teal-600" />
                         )}
@@ -240,16 +211,25 @@ export function ShellLayout({
             />
             {/* Drawer */}
             <div className="relative flex-1 flex flex-col max-w-xs w-full bg-white shadow-xl z-50">
-              <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-bold text-slate-900">{user.name}</p>
-                  <p className="text-xs text-slate-500">{user.role}</p>
+              <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900 break-words"><bdi>{user.name}</bdi></p>
+                  <p className="text-xs text-slate-500">{roleLabel}</p>
+                  {providerName && (
+                    <p
+                      className="mt-0.5 text-xs text-slate-600 break-words"
+                      title={providerName}
+                      aria-label={`${t('provider')}: ${providerName}`}
+                    >
+                      <bdi>{providerName}</bdi>
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
-                  aria-label="Close navigation menu"
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 shrink-0"
+                  aria-label={t('nav_closeMenu')}
                 >
                   <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                     <path
@@ -261,24 +241,26 @@ export function ShellLayout({
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-4 space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 ps-3 pe-3 mb-2">
+                  {t('nav_heading')}
+                </p>
                 {navItems.map((item) => {
                   const isActive = pathname === item.href || (item.href === '/patient' && pathname.startsWith('/patient/cases/'));
-                  const label = user.role === 'PATIENT' && item.href === '/patient'
-                    ? t('nav_casesAndTracker')
-                    : user.role === 'PATIENT' && item.href === '/patient/notifications'
-                      ? t('nav_notifications')
-                      : user.role === 'PATIENT' && item.href === '/patient/consent'
-                        ? t('nav_consent')
-                      : item.label;
+                  const label = t(item.labelKey);
                   return (
                     <div key={item.href}>
                       {item.isPlanned ? (
-                        <div className="flex items-center justify-between rounded-lg ps-3 pe-3 py-2 text-sm font-medium text-slate-400">
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          className="flex w-full items-center justify-between gap-2 rounded-lg ps-3 pe-3 py-2 text-sm font-medium text-slate-400 cursor-not-allowed text-start"
+                        >
                           <span>{label}</span>
-                          <span className="text-[10px] uppercase font-semibold bg-slate-100 text-slate-500 rounded ps-1.5 pe-1.5 py-0.5">
-                            Planned
+                          <span className="text-[10px] uppercase font-semibold bg-slate-100 text-slate-500 rounded ps-1.5 pe-1.5 py-0.5 shrink-0">
+                            {t('nav_comingSoon')}
                           </span>
-                        </div>
+                        </button>
                       ) : (
                         <Link
                           href={item.href}
@@ -291,7 +273,9 @@ export function ShellLayout({
                           }`}
                         >
                           <span>{label}</span>
-                          {user.role === 'PATIENT' && item.href === '/patient/notifications' && unreadCount > 0 && <span className="rounded-full border border-slate-400 px-2 py-0.5 text-xs font-semibold">{unreadCount}</span>}
+                          {user.role === 'PATIENT' && item.href === '/patient/notifications' && unreadCount > 0 && (
+                            <span className="rounded-full border border-slate-400 px-2 py-0.5 text-xs font-semibold">{unreadCount}</span>
+                          )}
                           {isActive && (
                             <span className="h-1.5 w-1.5 rounded-full bg-teal-600" />
                           )}

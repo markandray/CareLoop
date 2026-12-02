@@ -17,6 +17,7 @@ import { useT } from '../../../lib/i18n/context';
 import { ShellLayout } from '../../../components/ShellLayout';
 import { Card, EmptyState, ErrorBanner, Spinner } from '../../../components/ui';
 import { canGrantConsent, canRevokeConsent, formatPatientDateTime, getPatientErrorMessageKey } from '../../../lib/patient-portal';
+import { getLocalizedProviderName } from '../../../lib/providers';
 
 const ConsentChangeResponseSchema = z.object({ consent: ConsentDtoSchema });
 type ConsentChangeResponse = z.infer<typeof ConsentChangeResponseSchema>;
@@ -147,7 +148,7 @@ function PatientConsent() {
               const pending = pendingProviderName === provider.name;
               return (
                 <Card key={provider.name}>
-                  <h2 className="text-base font-semibold text-slate-900">{language === 'AR' ? provider.nameAr ?? provider.name : provider.name}</h2>
+                  <h2 className="text-base font-semibold text-slate-900"><bdi>{getLocalizedProviderName(provider, language)}</bdi></h2>
                   <p className="mt-2 text-sm text-slate-700">{t(active ? 'patient_consentActive' : consent ? 'patient_consentRevoked' : 'patient_consentNotGranted')}</p>
                   {active && <p className="mt-1 text-xs text-slate-600">{t('patient_consentSince')} {formatPatientDateTime(consent.grantedAt, language)}</p>}
                   <div className="mt-4">

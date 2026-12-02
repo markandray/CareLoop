@@ -10,6 +10,7 @@ export const ar: Translations = {
   // App
   appName: 'كيرلوب (CareLoop)',
   tagline: 'منصة تنسيق المسار من الفحص إلى الرعاية',
+  taglineShort: 'من الفحص إلى الرعاية',
   loading: 'جارٍ التحميل...',
   logout: 'تسجيل الخروج',
   role: 'الدور',
@@ -76,6 +77,9 @@ export const ar: Translations = {
     'قاعدة سير عمل تشغيلية وليست تقييماً للمخاطر السريرية.',
 
   // Navigation
+  nav_heading: 'التنقل',
+  nav_openMenu: 'فتح قائمة التنقل',
+  nav_closeMenu: 'إغلاق قائمة التنقل',
   nav_casesAndTracker: 'الحالات وحالة الرعاية',
   nav_notifications: 'الإشعارات',
   nav_consent: 'الموافقات على البيانات',
@@ -84,12 +88,15 @@ export const ar: Translations = {
   nav_attentionQueue: 'قائمة الانتباه',
   nav_referrals: 'التحويلات الواردة',
   nav_allCases: 'جميع الحالات',
+  nav_dispatchOutbox: 'صندوق الإرسال',
   nav_appointments: 'المواعيد',
   nav_operationalKpis: 'مؤشرات الأداء التشغيلية',
+  nav_attentionEscalations: 'الانتباه والتصعيدات',
   nav_casesDirectory: 'دليل الحالات',
   nav_cohortSimulation: 'محاكاة الفئات',
   nav_auditTrail: 'سجل التدقيق',
   nav_planned: 'مخطط له',
+  nav_comingSoon: 'قريباً',
 
   // Landing / Overview
   landing_welcome: 'مرحباً بك مجدداً',

@@ -22,6 +22,7 @@ import { ShellLayout } from '../../../../components/ShellLayout';
 import { ExplanationView } from '../../../../components/ExplanationView';
 import { Card, EmptyState, ErrorBanner, Spinner } from '../../../../components/ui';
 import { canConfirmUnderstanding, canDeclineCare, formatPatientDateTime, getPatientErrorMessageKey, getPatientProgress, isDeclineReasonValid, type PatientProgressStep } from '../../../../lib/patient-portal';
+import { getLocalizedProviderName } from '../../../../lib/providers';
 
 const ExplanationPageSchema = z.object({ items: z.array(ExplanationDtoSchema) }).strict();
 type ExplanationPage = z.infer<typeof ExplanationPageSchema>;
@@ -163,7 +164,7 @@ function PatientCaseDetail() {
     <ShellLayout>
       <div className="space-y-6">
         <p><Link href="/patient" className="text-sm font-medium text-teal-800 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">{t('patient_backToCases')}</Link></p>
-        <h1 tabIndex={-1} className="text-2xl font-bold tracking-tight text-slate-900">{t('patient_caseTitle')} {caseId}</h1>
+        <h1 tabIndex={-1} className="text-2xl font-bold tracking-tight text-slate-900">{t('patient_caseTitle')} <bdi>{caseId}</bdi></h1>
         {error && <ErrorBanner title={t('errorTitle')} message={t('patient_caseError')} />}
         {actionErrorKey && <div aria-live="polite"><ErrorBanner title={t('errorTitle')} message={t(actionErrorKey)} /></div>}
         {declineErrorKey && !declineDialogRef.current?.open && <div aria-live="polite"><ErrorBanner title={t('errorTitle')} message={t(declineErrorKey)} /></div>}
@@ -234,8 +235,8 @@ function PatientCaseDetail() {
 
             {(activeReferral || appointment) && (
               <Card title={t('patient_visitDetails')} headingLevel={2}>
-                {activeReferral && <div className="mb-4"><h3 className="text-sm font-semibold text-slate-900">{t('patient_referralProvider')}</h3><p className="mt-1 text-sm text-slate-700">{language === 'AR' ? activeReferral.toProvider.nameAr ?? activeReferral.toProvider.name : activeReferral.toProvider.name}</p><p className="text-sm text-slate-600">{t(`patient_referralStatus_${activeReferral.status}` as never)}</p></div>}
-                {appointment && <div><h3 className="text-sm font-semibold text-slate-900">{t('patient_appointment')}</h3><p className="mt-1 text-sm text-slate-700">{formatPatientDateTime(appointment.scheduledAt, language)}</p><p className="text-sm text-slate-700">{language === 'AR' ? appointment.provider.nameAr ?? appointment.provider.name : appointment.provider.name}</p>{appointment.location && <p className="text-sm text-slate-700">{appointment.location}</p>}<p className="text-sm text-slate-600">{t(`patient_appointmentStatus_${appointment.status}` as never)}</p></div>}
+                {activeReferral && <div className="mb-4"><h3 className="text-sm font-semibold text-slate-900">{t('patient_referralProvider')}</h3><p className="mt-1 text-sm text-slate-700"><bdi>{getLocalizedProviderName(activeReferral.toProvider, language)}</bdi></p><p className="text-sm text-slate-600">{t(`patient_referralStatus_${activeReferral.status}` as never)}</p></div>}
+                {appointment && <div><h3 className="text-sm font-semibold text-slate-900">{t('patient_appointment')}</h3><p className="mt-1 text-sm text-slate-700">{formatPatientDateTime(appointment.scheduledAt, language)}</p><p className="text-sm text-slate-700"><bdi>{getLocalizedProviderName(appointment.provider, language)}</bdi></p>{appointment.location && <p className="text-sm text-slate-700"><bdi>{appointment.location}</bdi></p>}<p className="text-sm text-slate-600">{t(`patient_appointmentStatus_${appointment.status}` as never)}</p></div>}
               </Card>
             )}
 

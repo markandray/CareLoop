@@ -71,7 +71,7 @@ function PatientDashboard() {
               <Link key={item.id} href={`/patient/cases/${encodeURIComponent(item.id)}`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">
                 <Card className="h-full transition-shadow hover:shadow-md">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <h2 className="text-lg font-semibold text-slate-900">{item.id}</h2>
+                    <h2 className="text-lg font-semibold text-slate-900"><bdi>{item.id}</bdi></h2>
                     {(unreadByCase[item.id] ?? 0) > 0 && <span className="rounded-full border border-sky-300 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-900"><span>{unreadByCase[item.id]}</span> {t('patient_unreadBadge')}</span>}
                   </div>
                   <p className="mt-2 inline-flex rounded-full border border-slate-300 bg-slate-50 px-3 py-1 text-sm font-medium text-slate-800">{item.state === 'CLOSED' ? t(getPatientProgress(item.state, item.closureReason).closureLabel as never) : t(`patient_status_${item.state}`)}</p>
