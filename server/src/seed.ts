@@ -6,6 +6,7 @@ import { DatabaseClock } from './core/clock';
 const prisma = new PrismaClient();
 
 interface ProviderSeed {
+  nameAr: string;
   name: string;
   type: ProviderType;
 }
@@ -39,14 +40,17 @@ export async function runSeed(): Promise<void> {
   const providerDefs: ProviderSeed[] = [
     {
       name: 'Abu Dhabi Prevention Screening Centre',
+      nameAr: 'مركز أبوظبي للفحص الوقائي',
       type: 'SCREENING_CENTRE',
     },
     {
       name: 'Sheikh Khalifa Hospital',
+      nameAr: 'مستشفى الشيخ خليفة',
       type: 'HOSPITAL',
     },
     {
       name: 'Al Bateen Community Health Clinic',
+      nameAr: 'عيادة البطين للصحة المجتمعية',
       type: 'CLINIC',
     },
   ];
@@ -56,8 +60,8 @@ export async function runSeed(): Promise<void> {
     const now = clock.now();
     const provider = await prisma.provider.upsert({
       where: { name: def.name },
-      update: { type: def.type, updatedAt: now },
-      create: { name: def.name, type: def.type, createdAt: now, updatedAt: now },
+      update: { nameAr: def.nameAr, type: def.type, updatedAt: now },
+      create: { ...def, createdAt: now, updatedAt: now },
     });
     providers.push(provider);
     console.log(`Provider upserted: ${provider.name} (${provider.type}) [${provider.id}]`);

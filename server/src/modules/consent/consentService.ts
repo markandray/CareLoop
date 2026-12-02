@@ -20,6 +20,7 @@ export async function listConsents(deps: ConsentDependencies, userId: string, qu
         { grantedAt: { lt: position.grantedAt } },
         { grantedAt: position.grantedAt, id: { lt: position.id } },
       ] } : {}) },
+      include: { provider: { select: { name: true, nameAr: true } } },
       orderBy: [{ grantedAt: 'desc' }, { id: 'desc' }], take: parsed.limit + 1,
     });
     await record(tx, { actorType: ActorType.USER, actorId: userId, action: 'CONSENT_LIST_READ', entityType: 'Consent', entityId: patient.id }, deps.clock);
@@ -41,15 +42,15 @@ export async function grantConsent(deps: ConsentDependencies, userId: string, in
     const now = deps.clock.now();
     const patient = await tx.patient.findUnique({ where: { userId }, select: { id: true } });
     if (!patient) throw AppError.notFound('Patient profile not found.');
-    const provider = await tx.provider.findUnique({ where: { id: input.providerId }, select: { id: true } });
+    const provider = await tx.provider.findUnique({ where: 'providerName' in input ? { name: input.providerName } : { id: input.providerId }, select: { id: true } });
     if (!provider) throw AppError.notFound('Provider not found.');
     const active = await tx.consent.findFirst({ where: {
-      patientId: patient.id, providerId: input.providerId, scope: input.scope,
+      patientId: patient.id, providerId: provider.id, scope: input.scope,
       grantedAt: { lte: now }, OR: [{ revokedAt: null }, { revokedAt: { gt: now } }],
     }, select: { id: true } });
     if (active) throw AppError.conflict('An active consent already exists for this provider and scope.');
-    const consent = await tx.consent.create({ data: {
-      patientId: patient.id, providerId: input.providerId, scope: input.scope, grantedAt: now,
+    const consent = await tx.consent.create({ include: { provider: { select: { name: true, nameAr: true } } }, data: {
+      patientId: patient.id, providerId: provider.id, scope: input.scope, grantedAt: now,
     } });
     await appendConsentCaseEvents(tx, patient.id, CaseEventType.CONSENT_GRANTED, userId, consent.id, now, deps.clock);
     await record(tx, { actorType: ActorType.USER, actorId: userId, action: 'CONSENT_GRANTED', entityType: 'Consent', entityId: consent.id }, deps.clock);
@@ -65,7 +66,7 @@ export async function revokeConsent(deps: ConsentDependencies, userId: string, c
     const existing = await tx.consent.findUnique({ where: { id: consentId } });
     if (!existing || existing.patientId !== patient.id) throw AppError.notFound('Consent not found.');
     if (existing.revokedAt) throw AppError.conflict('Consent has already been revoked.');
-    const consent = await tx.consent.update({ where: { id: consentId }, data: { revokedAt: now } });
+    const consent = await tx.consent.update({ where: { id: consentId }, data: { revokedAt: now }, include: { provider: { select: { name: true, nameAr: true } } } });
     await appendConsentCaseEvents(tx, patient.id, CaseEventType.CONSENT_REVOKED, userId, consent.id, now, deps.clock);
     await record(tx, { actorType: ActorType.USER, actorId: userId, action: 'CONSENT_REVOKED', entityType: 'Consent', entityId: consent.id }, deps.clock);
 
@@ -111,8 +112,8 @@ async function appendConsentCaseEvents(
   }, clock);
 }
 
-function toDto(row: { id: string; patientId: string; providerId: string; scope: ConsentScope; grantedAt: Date; revokedAt: Date | null }): ConsentDto {
-  return ConsentDtoSchema.parse({ id: row.id, patientId: row.patientId, providerId: row.providerId, scope: row.scope, grantedAt: row.grantedAt.toISOString(), revokedAt: row.revokedAt?.toISOString() ?? null });
+function toDto(row: { id: string; provider: { name: string; nameAr: string | null }; scope: ConsentScope; grantedAt: Date; revokedAt: Date | null }): ConsentDto {
+  return ConsentDtoSchema.parse({ id: row.id, provider: row.provider, scope: row.scope, grantedAt: row.grantedAt.toISOString(), revokedAt: row.revokedAt?.toISOString() ?? null });
 }
 
 function encodeCursor(grantedAt: Date, id: string): string {

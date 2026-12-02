@@ -38,7 +38,7 @@ Request and response names below correspond to exported Zod schemas/types from `
 
 | Method and path            | Roles                      | Request      | Response                                                                   | Errors / event or audit | Status |
 | -------------------------- | -------------------------- | ------------ | -------------------------------------------------------------------------- | ------------------------------------ | ------ |
-| `GET /providers`           | Any authenticated role     | cursor query | cursor page of `ProviderSummary` with `id`, `name`, and `type`             | `UNAUTHENTICATED`; audit read | `Implemented` |
+| `GET /providers`           | Any authenticated role     | cursor query | cursor page of `ProviderSummary` with `id`, `name`, `nameAr`, and `type` for staff, or `name` and `nameAr` for patients             | `UNAUTHENTICATED`; audit read | `Implemented` |
 | `GET /providers/:id/staff` | DOCTOR, COORDINATOR, ADMIN | cursor query | cursor page of `ProviderStaffDto` containing only `id`, `name`, and `role` | `NOT_FOUND`, `FORBIDDEN`; audit read | `Implemented` |
 
 ## Cases
@@ -276,3 +276,5 @@ Simulation probabilities are documented assumptions and are not empirical outcom
 `GET /cases/:id` returns `CaseDetailPatient` with those fields plus the approved explanation, referral summaries, appointment summaries, and patient timeline events. The paginated referral and appointment endpoints return the same summaries for patients. Referral summaries contain the referral ID, destination provider names, and status. Appointment summaries contain the appointment ID, scheduled time, status, and location. Ownership and attention filters are staff-only.
 
 For a visible closed case, `GET /cases/:id/attention` returns HTTP 200 with `LOW`, score 0, empty reasons, and “No action needed.” The attention queue still excludes closed cases.
+
+Patient consent responses identify the provider by `name` and nullable `nameAr`. The portal grants consent by unique canonical `providerName`, and existing callers can still grant by `providerId`.

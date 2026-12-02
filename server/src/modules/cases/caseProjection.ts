@@ -289,8 +289,8 @@ export function projectPatientCaseListItem(row: CaseListProjectionRecord): CaseL
   };
 }
 
-export function projectPatientReferral(row: { id: string; toProvider: { name: string; nameAr?: string | null }; status: CaseProjectionRecord['referrals'][number]['status'] }) {
-  return { id: row.id, toProvider: { name: row.toProvider.name, nameAr: row.toProvider.nameAr ?? null }, status: row.status };
+export function projectPatientReferral(row: { id: string; toProvider: { name: string; nameAr: string | null }; status: CaseProjectionRecord['referrals'][number]['status'] }) {
+  return { id: row.id, toProvider: { name: row.toProvider.name, nameAr: row.toProvider.nameAr }, status: row.status };
 }
 
 export function projectPatientAppointment(row: CaseProjectionRecord['referrals'][number]['appointments'][number]) {
@@ -414,7 +414,7 @@ function patientSummary(row: CaseProjectionRecord) {
 }
 
 function providerSummary(provider: CaseProjectionRecord['originProvider']) {
-  return { id: provider.id, name: provider.name, type: provider.type };
+  return { id: provider.id, name: provider.name, nameAr: provider.nameAr, type: provider.type };
 }
 
 function caseOwner(row: CaseProjectionRecord) {

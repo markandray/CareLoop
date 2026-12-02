@@ -4,11 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   type ConsentCursorPage,
   type ConsentDto,
-  type ProviderCursorPage,
+  type ProviderNameCursorPage,
   ConsentCursorPageSchema,
   ConsentDtoSchema,
   GrantConsentRequestSchema,
-  ProviderCursorPageSchema,
+  ProviderNameCursorPageSchema,
 } from '@careloop/shared';
 import { z } from 'zod';
 import { ApiError, apiFetch } from '../../../lib/api';
@@ -20,7 +20,7 @@ import { canGrantConsent, canRevokeConsent, formatPatientDateTime, getPatientErr
 
 const ConsentChangeResponseSchema = z.object({ consent: ConsentDtoSchema });
 type ConsentChangeResponse = z.infer<typeof ConsentChangeResponseSchema>;
-type Provider = ProviderCursorPage['items'][number];
+type Provider = ProviderNameCursorPage['items'][number];
 
 async function loadProviders(): Promise<Provider[]> {
   const items: Provider[] = [];
@@ -28,7 +28,7 @@ async function loadProviders(): Promise<Provider[]> {
   do {
     const query = new URLSearchParams({ limit: '100' });
     if (cursor) query.set('cursor', cursor);
-    const page = await apiFetch<ProviderCursorPage>(`/api/v1/providers?${query}`, { method: 'GET', schema: ProviderCursorPageSchema });
+    const page = await apiFetch<ProviderNameCursorPage>(`/api/v1/providers?${query}`, { method: 'GET', schema: ProviderNameCursorPageSchema });
     items.push(...page.items);
     cursor = page.nextCursor;
   } while (cursor);
@@ -53,7 +53,7 @@ function PatientConsent() {
   const [providers, setProviders] = useState<Provider[] | null>(null);
   const [consents, setConsents] = useState<ConsentDto[]>([]);
   const [loading, setLoading] = useState(true);
-  const [pendingProviderId, setPendingProviderId] = useState<string | null>(null);
+  const [pendingProviderName, setPendingProviderName] = useState<string | null>(null);
   const [errorKey, setErrorKey] = useState<import('../../../lib/i18n/en').TranslationKey | null>(null);
   const [success, setSuccess] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<ConsentDto | null>(null);
@@ -76,24 +76,24 @@ function PatientConsent() {
     return () => { isMounted = false; };
   }, []);
 
-  const currentConsent = (providerId: string) => consents.find((consent) => consent.providerId === providerId && consent.revokedAt === null)
-    ?? consents.find((consent) => consent.providerId === providerId)
+  const currentConsent = (providerName: string) => consents.find((consent) => consent.provider.name === providerName && consent.revokedAt === null)
+    ?? consents.find((consent) => consent.provider.name === providerName)
     ?? null;
 
-  const grant = async (providerId: string) => {
-    setPendingProviderId(providerId);
+  const grant = async (providerName: string) => {
+    setPendingProviderName(providerName);
     setErrorKey(null);
     setSuccess(false);
     try {
       await apiFetch<ConsentChangeResponse>('/api/v1/patients/me/consents', {
-        method: 'POST', body: GrantConsentRequestSchema.parse({ providerId, scope: 'CROSS_PROVIDER_REFERRAL' }), schema: ConsentChangeResponseSchema,
+        method: 'POST', body: GrantConsentRequestSchema.parse({ providerName, scope: 'CROSS_PROVIDER_REFERRAL' }), schema: ConsentChangeResponseSchema,
       });
       await refresh();
       setSuccess(true);
     } catch (error) {
       setErrorKey(getPatientErrorMessageKey(error instanceof ApiError ? error.code : 'NETWORK_ERROR', error instanceof ApiError ? error.status : 0));
     } finally {
-      setPendingProviderId(null);
+      setPendingProviderName(null);
     }
   };
 
@@ -107,9 +107,9 @@ function PatientConsent() {
 
   const revoke = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!revokeTarget || !canRevokeConsent(true, pendingProviderId !== null)) return;
-    const providerId = revokeTarget.providerId;
-    setPendingProviderId(providerId);
+    if (!revokeTarget || !canRevokeConsent(true, pendingProviderName !== null)) return;
+    const providerName = revokeTarget.provider.name;
+    setPendingProviderName(providerName);
     setErrorKey(null);
     try {
       await apiFetch<ConsentChangeResponse>(`/api/v1/patients/me/consents/${encodeURIComponent(revokeTarget.id)}/revoke`, {
@@ -122,7 +122,7 @@ function PatientConsent() {
     } catch (error) {
       setErrorKey(getPatientErrorMessageKey(error instanceof ApiError ? error.code : 'NETWORK_ERROR', error instanceof ApiError ? error.status : 0));
     } finally {
-      setPendingProviderId(null);
+      setPendingProviderName(null);
     }
   };
 
@@ -142,19 +142,19 @@ function PatientConsent() {
         ) : providers?.length ? (
           <section aria-label={t('patient_consentProviders')} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {providers.map((provider) => {
-              const consent = currentConsent(provider.id);
+              const consent = currentConsent(provider.name);
               const active = consent?.revokedAt === null;
-              const pending = pendingProviderId === provider.id;
+              const pending = pendingProviderName === provider.name;
               return (
-                <Card key={provider.id}>
-                  <h2 className="text-base font-semibold text-slate-900">{provider.name}</h2>
+                <Card key={provider.name}>
+                  <h2 className="text-base font-semibold text-slate-900">{language === 'AR' ? provider.nameAr ?? provider.name : provider.name}</h2>
                   <p className="mt-2 text-sm text-slate-700">{t(active ? 'patient_consentActive' : consent ? 'patient_consentRevoked' : 'patient_consentNotGranted')}</p>
                   {active && <p className="mt-1 text-xs text-slate-600">{t('patient_consentSince')} {formatPatientDateTime(consent.grantedAt, language)}</p>}
                   <div className="mt-4">
                     {active && consent ? (
-                      <button type="button" onClick={(event) => openRevokeDialog(consent, event.currentTarget)} disabled={!canRevokeConsent(true, pendingProviderId !== null)} className="rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:cursor-not-allowed disabled:opacity-50">{pending ? t('patient_consentPending') : t('patient_consentRevoke')}</button>
+                      <button type="button" onClick={(event) => openRevokeDialog(consent, event.currentTarget)} disabled={!canRevokeConsent(true, pendingProviderName !== null)} className="rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:cursor-not-allowed disabled:opacity-50">{pending ? t('patient_consentPending') : t('patient_consentRevoke')}</button>
                     ) : (
-                      <button type="button" onClick={() => void grant(provider.id)} disabled={!canGrantConsent(false, pendingProviderId !== null)} className="rounded-lg border border-teal-800 bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:cursor-not-allowed disabled:opacity-50">{pending ? t('patient_consentPending') : t('patient_consentGrant')}</button>
+                      <button type="button" onClick={() => void grant(provider.name)} disabled={!canGrantConsent(false, pendingProviderName !== null)} className="rounded-lg border border-teal-800 bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:cursor-not-allowed disabled:opacity-50">{pending ? t('patient_consentPending') : t('patient_consentGrant')}</button>
                     )}
                   </div>
                 </Card>
@@ -171,8 +171,8 @@ function PatientConsent() {
             </div>
             {errorKey && <div role="alert" aria-live="polite" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">{t(errorKey)}</div>}
             <div className="flex flex-wrap justify-end gap-3">
-              <button type="button" onClick={() => revokeDialogRef.current?.close()} disabled={pendingProviderId !== null} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:opacity-50">{t('cancel')}</button>
-              <button type="submit" disabled={!canRevokeConsent(Boolean(revokeTarget), pendingProviderId !== null)} className="rounded-lg border border-rose-800 bg-rose-800 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 disabled:cursor-not-allowed disabled:opacity-50">{pendingProviderId ? t('patient_consentPending') : t('patient_consentRevoke')}</button>
+              <button type="button" onClick={() => revokeDialogRef.current?.close()} disabled={pendingProviderName !== null} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:opacity-50">{t('cancel')}</button>
+              <button type="submit" disabled={!canRevokeConsent(Boolean(revokeTarget), pendingProviderName !== null)} className="rounded-lg border border-rose-800 bg-rose-800 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 disabled:cursor-not-allowed disabled:opacity-50">{pendingProviderName ? t('patient_consentPending') : t('patient_consentRevoke')}</button>
             </div>
           </form>
         </dialog>

@@ -1,5 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { CursorQuerySchema, ProviderCursorPageSchema, ProviderStaffCursorPageSchema, UuidSchema } from '@careloop/shared';
+import { CursorQuerySchema, ProviderCursorPageSchema, ProviderNameCursorPageSchema, ProviderStaffCursorPageSchema, UuidSchema } from '@careloop/shared';
 import type { PrismaClient } from '@prisma/client';
 import { requireRole } from '../../middleware/role/roleMiddleware';
 import { AppError } from '../../middleware/error/errorHandler';
@@ -13,11 +13,12 @@ export function createProviderRouter(prisma: PrismaClient, clock: Clock, authent
   router.get('/', async (req, res, next) => {
     try {
       const query = CursorQuerySchema.parse(req.query);
-      const position = query.cursor ? decodeCursor(query.cursor) : undefined;
+      const patient = req.user!.role === 'PATIENT';
+      const position = query.cursor ? decodeCursor(query.cursor, patient) : undefined;
       const providers = await withTransaction(prisma, async (tx) => {
         const rows = await tx.provider.findMany({
-          where: position ? { OR: [{ name: { gt: position.name } }, { name: position.name, id: { gt: position.id } }] } : {},
-          select: { id: true, name: true, type: true }, orderBy: [{ name: 'asc' }, { id: 'asc' }], take: query.limit + 1,
+          where: position ? { name: { gt: position.name } } : {},
+          select: { id: true, name: true, nameAr: true, type: true }, orderBy: [{ name: 'asc' }, { id: 'asc' }], take: query.limit + 1,
         });
         await record(tx, { actorType: 'USER', actorId: req.user!.id, action: 'PROVIDER_LIST_READ', entityType: 'Provider', entityId: req.user!.id }, clock);
         return rows;
@@ -25,6 +26,14 @@ export function createProviderRouter(prisma: PrismaClient, clock: Clock, authent
       const hasMore = providers.length > query.limit;
       const items = hasMore ? providers.slice(0, query.limit) : providers;
       const last = items.at(-1);
+      if (patient) {
+        res.json(ProviderNameCursorPageSchema.parse({
+          items: items.map(({ name, nameAr }) => ({ name, nameAr })),
+          nextCursor: hasMore && last ? encodeCursor(last.name) : null,
+          updatedAt: clock.now().toISOString(),
+        }));
+        return;
+      }
       res.status(200).json(ProviderCursorPageSchema.parse({
         items, nextCursor: hasMore && last ? encodeCursor(last.name, last.id) : null, updatedAt: clock.now().toISOString(),
       }));
@@ -60,15 +69,15 @@ export function createProviderRouter(prisma: PrismaClient, clock: Clock, authent
   return router;
 }
 
-function encodeCursor(name: string, id: string): string {
+function encodeCursor(name: string, id?: string): string {
   return Buffer.from(JSON.stringify({ name, id })).toString('base64url');
 }
 
-function decodeCursor(cursor: string): { name: string; id: string } {
+function decodeCursor(cursor: string, namesOnly = false): { name: string; id: string } {
   try {
     const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as { name?: unknown; id?: unknown };
-    if (typeof parsed.name !== 'string' || typeof parsed.id !== 'string') throw new Error();
-    return { name: parsed.name, id: parsed.id };
+    if (typeof parsed.name !== 'string' || (!namesOnly && typeof parsed.id !== 'string')) throw new Error();
+    return { name: parsed.name, id: typeof parsed.id === 'string' ? parsed.id : '' };
   } catch {
     throw AppError.validation('Invalid provider cursor.');
   }

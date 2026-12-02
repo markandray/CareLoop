@@ -33,3 +33,5 @@
 - Attention list pages recalculate scores on each request. If cases or the demo clock change between pages, an item's position can move across an opaque cursor.
 - The periodic escalation sweep uses a single-instance advisory lock and has no distributed job queue; event-triggered escalations are written in their triggering transaction.
 - `npm run demo:reset` destroys all data in the configured development database before reseeding it. It is refused in production and unless `ALLOW_DEMO_RESET=true` is set.
+
+The Arabic display names of the three synthetic providers are unreviewed.

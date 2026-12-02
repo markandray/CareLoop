@@ -117,11 +117,14 @@ export const CaseOwnerSchema = z.discriminatedUnion('kind', [
 ]);
 export type CaseOwner = z.infer<typeof CaseOwnerSchema>;
 
-export const ProviderSummarySchema = StrictObject({
+export const ProviderNameSchema = StrictObject({ name: z.string(), nameAr: z.string().nullable() });
+export const ProviderNameCursorPageSchema = makeCursorPageSchema(ProviderNameSchema);
+export type ProviderNameCursorPage = z.infer<typeof ProviderNameCursorPageSchema>;
+
+export const ProviderSummarySchema = ProviderNameSchema.extend({
   id: UuidSchema,
-  name: z.string(),
   type: ProviderTypeSchema,
-});
+}).strict();
 export type ProviderSummary = z.infer<typeof ProviderSummarySchema>;
 
 export const ProviderStaffDtoSchema = StrictObject({
@@ -270,8 +273,6 @@ export const CaseListItemPatientSchema = StrictObject({
 export type CaseListItemPatient = z.infer<typeof CaseListItemPatientSchema>;
 export const CaseCursorPagePatientSchema = makeCursorPageSchema(CaseListItemPatientSchema);
 export type CaseCursorPagePatient = z.infer<typeof CaseCursorPagePatientSchema>;
-
-export const ProviderNameSchema = StrictObject({ name: z.string(), nameAr: z.string().nullable() });
 
 export const ReferralPatientSchema = StrictObject({
   id: UuidSchema,
@@ -535,8 +536,7 @@ export type FollowUpDto = z.infer<typeof FollowUpDtoSchema>;
 
 export const ConsentDtoSchema = StrictObject({
   id: UuidSchema,
-  patientId: UuidSchema,
-  providerId: UuidSchema,
+  provider: ProviderNameSchema,
   scope: ConsentScopeSchema,
   grantedAt: UtcTimestampSchema,
   revokedAt: UtcTimestampSchema.nullable(),
@@ -656,10 +656,10 @@ export const AnswerConsultRequestSchema = StrictObject({
 });
 export type AnswerConsultRequest = z.infer<typeof AnswerConsultRequestSchema>;
 
-export const GrantConsentRequestSchema = StrictObject({
-  providerId: UuidSchema,
-  scope: ConsentScopeSchema,
-});
+export const GrantConsentRequestSchema = z.union([
+  StrictObject({ providerName: z.string().min(1).max(200), scope: ConsentScopeSchema }),
+  StrictObject({ providerId: UuidSchema, scope: ConsentScopeSchema }),
+]);
 export type GrantConsentRequest = z.infer<typeof GrantConsentRequestSchema>;
 
 export const ApproveExplanationRequestSchema = StrictObject({
