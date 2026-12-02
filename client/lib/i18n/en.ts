@@ -1,3 +1,5 @@
+import type { ReviewDraftFields } from '@careloop/shared';
+
 export const en = {
   explanation_resultMeaning: 'What your result means',
   explanation_nextStep: 'Next step',
@@ -238,3 +240,21 @@ export const en = {
 export type TranslationKey = keyof typeof en;
 export type Translations = Record<TranslationKey, string>;
 
+// Staff-only labels are separate from the patient translation dictionary.
+export const reviewCodeLabels = {
+  ROUTINE_FINDING: 'Routine finding',
+  FOLLOW_UP_NEEDED: 'Follow-up needed',
+  UNCLEAR_RESULT: 'Unclear result',
+  CONFIRMATION_NEEDED: 'Confirmation needed',
+  REVIEW_NEEDED: 'Review needed',
+  CONFIRMATORY_TEST: 'Confirmatory test',
+  SPECIALIST_REFERRAL: 'Specialist referral',
+  FOLLOW_UP_CLINICIAN: 'Follow up with a clinician',
+  REPEAT_SCREENING: 'Repeat screening',
+  CARE_TEAM_CONTACT: 'Contact the care team',
+  NO_ACTION_NOW: 'No action now',
+  ROUTINE: 'Routine',
+  URGENT: 'Urgent',
+  CONFIRMATION: 'Confirmation',
+  REFERRAL: 'Referral',
+} as const satisfies Record<ReviewDraftFields[Exclude<keyof ReviewDraftFields, 'doctorNote'>], string>;

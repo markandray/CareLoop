@@ -1,24 +1,25 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { DoctorReview } from '../../../../components/DoctorReview';
+import { DoctorTransitions, type TransitionPreview } from '../../../../components/DoctorTransitions';
+import { reviewErrorMessage } from '../../../../lib/doctor-review';
 import { ExplanationView } from '../../../../components/ExplanationView';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { z } from 'zod';
 import {
   AttentionResponseSchema,
+  AvailableTransitionsResponseSchema,
   CaseDetailDoctorSchema,
   CaseEventStaffCursorPageSchema,
   EvidenceCursorPageSchema,
-  ExplanationDtoSchema,
   ReferralPacketSchema,
   type AttentionResponse,
-  type CaseDetailDoctor,
   type CaseEventDtoStaff,
   type CaseEventStaffCursorPage,
   type EvidenceCursorPage,
   type EvidenceDto,
-  type ExplanationDto,
   type ReferralPacket,
 } from '@careloop/shared';
 import { apiFetch } from '../../../../lib/api';
@@ -32,7 +33,6 @@ import {
   formatRecordEntries,
   formatStaffDubaiDateTime,
   getClosedCaseAttentionMessage,
-  getDoctorCaseViewMode,
   getIntakeDisplayFields,
   textOrNotProvided,
 } from '../../../../lib/doctor-case';
@@ -43,8 +43,19 @@ const DoctorCaseResponseSchema = z.discriminatedUnion('view', [
 ]);
 type DoctorCaseResponse = z.infer<typeof DoctorCaseResponseSchema>;
 
-const ExplanationListSchema = z.object({ items: z.array(ExplanationDtoSchema) }).strict();
-type ExplanationList = z.infer<typeof ExplanationListSchema>;
+function loadDoctorCase(caseId: string) {
+  return apiFetch<DoctorCaseResponse>(`/api/v1/cases/${encodeURIComponent(caseId)}`, { schema: DoctorCaseResponseSchema, cache: 'no-store' });
+}
+
+async function loadTransitionPreview(caseId: string): Promise<TransitionPreview> {
+  try {
+    const items = await apiFetch(`/api/v1/cases/${encodeURIComponent(caseId)}/available-transitions`,
+      { schema: AvailableTransitionsResponseSchema, cache: 'no-store' });
+    return { status: 'ready', items };
+  } catch (error) {
+    return { status: 'error', error };
+  }
+}
 
 type SectionState<T> =
   | { status: 'loading'; data: T }
@@ -117,7 +128,7 @@ function SectionLoadError() {
   );
 }
 
-function ReferralPacketView({ packet }: { packet: ReferralPacket }) {
+function ReferralPacketView({ packet, preview }: { packet: ReferralPacket; preview: TransitionPreview }) {
   return (
     <ShellLayout>
       <div className="space-y-5 [overflow-wrap:anywhere]">
@@ -157,6 +168,8 @@ function ReferralPacketView({ packet }: { packet: ReferralPacket }) {
             </div>
           </dl>
         </header>
+
+        <DoctorTransitions preview={preview} />
 
         <Card title="Referral packet details" headingLevel={2}>
           <dl className="grid gap-4 sm:grid-cols-2">
@@ -200,104 +213,106 @@ function ReferralPacketView({ packet }: { packet: ReferralPacket }) {
   );
 }
 
-function DoctorCaseDetail() {
-  const { id } = useParams<{ id: string }>();
+function DoctorCaseDetail({ id }: { id: string }) {
   const [caseResponse, setCaseResponse] = useState<DoctorCaseResponse | null>(null);
   const [attentionState, setAttentionState] = useState<SectionState<AttentionResponse | null>>({ status: 'loading', data: null });
   const [eventsState, setEventsState] = useState<SectionState<CaseEventDtoStaff[]>>({ status: 'loading', data: [] });
-  const [explanationsState, setExplanationsState] = useState<SectionState<ExplanationDto[]>>({ status: 'loading', data: [] });
   const [evidenceState, setEvidenceState] = useState<SectionState<EvidenceDto[]>>({ status: 'loading', data: [] });
   const [now, setNow] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<TransitionPreview>({ status: 'loading' });
+  const [busy, setBusy] = useState(false);
+  const [needsReload, setNeedsReload] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const submitting = useRef(false);
+
+  async function refresh() {
+    const [nextCase, nextPreview] = await Promise.all([loadDoctorCase(id), loadTransitionPreview(id)]);
+    setCaseResponse(nextCase);
+    setPreview(nextPreview);
+    setNeedsReload(false);
+  }
+
+  async function runReviewAction(request: () => Promise<unknown>, success: string) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setFeedback('');
+    let saved = false;
+    try {
+      await request();
+      saved = true;
+      await refresh();
+      setFeedback(success);
+    } catch (error) {
+      if (saved) setNeedsReload(true);
+      setFeedback(saved && success
+        ? `${success} The case could not reload. Select Reload case to continue.`
+        : reviewErrorMessage(error));
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
-    const load = async () => {
-      setLoading(true);
-      setError(false);
-      setAttentionState({ status: 'loading', data: null });
-      setEventsState({ status: 'loading', data: [] });
-      setExplanationsState({ status: 'loading', data: [] });
-      setEvidenceState({ status: 'loading', data: [] });
-
-      let caseData: DoctorCaseResponse;
-      try {
-        caseData = await apiFetch<DoctorCaseResponse>(
-          `/api/v1/cases/${encodeURIComponent(id)}`,
-          { method: 'GET', schema: DoctorCaseResponseSchema },
-        );
-      } catch {
-        if (active) {
-          setError(true);
-          setLoading(false);
-        }
-        return;
-      }
-
-      if (!active) return;
-      setCaseResponse(caseData);
-      setLoading(false);
-
-      if (getDoctorCaseViewMode(caseData) === 'REFERRAL_PACKET') {
-        return;
-      }
-
-      const loadAttention = async () => {
-        try {
-          const attentionData = await apiFetch<AttentionResponse>(
-            `/api/v1/cases/${encodeURIComponent(id)}/attention`,
-            { method: 'GET', schema: AttentionResponseSchema },
-          );
-          if (active) {
-            setAttentionState({ status: 'ready', data: attentionData });
-            setNow(attentionData.updatedAt);
-          }
-        } catch {
-          if (active) setAttentionState({ status: 'error', data: null });
-        }
-      };
-
-      const loadEvents = async () => {
-        try {
-          const eventItems = await loadStaffEvents(id);
-          if (active) setEventsState({ status: 'ready', data: eventItems });
-        } catch {
-          if (active) setEventsState({ status: 'error', data: [] });
-        }
-      };
-
-      const loadExplanations = async () => {
-        try {
-          const explanationData = await apiFetch<ExplanationList>(
-            `/api/v1/cases/${encodeURIComponent(id)}/explanations`,
-            { method: 'GET', schema: ExplanationListSchema },
-          );
-          if (active) setExplanationsState({ status: 'ready', data: explanationData.items });
-        } catch {
-          if (active) setExplanationsState({ status: 'error', data: [] });
-        }
-      };
-
-      const loadEvidence = async () => {
-        try {
-          const evidenceItems = await loadCaseEvidence(id);
-          if (active) setEvidenceState({ status: 'ready', data: evidenceItems });
-        } catch {
-          if (active) setEvidenceState({ status: 'error', data: [] });
-        }
-      };
-
-      void Promise.allSettled([
-        loadAttention(),
-        loadEvents(),
-        loadExplanations(),
-        loadEvidence(),
-      ]);
-    };
-    void load();
+    void Promise.all([loadDoctorCase(id), loadTransitionPreview(id)])
+      .then(([data, transitions]) => {
+        if (!active) return;
+        setCaseResponse(data);
+        setPreview(transitions);
+      })
+      .catch((loadError: unknown) => { if (active) setError(reviewErrorMessage(loadError)); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [id]);
+
+  useEffect(() => {
+    if (caseResponse?.view !== 'FULL') return;
+    let active = true;
+
+    const loadAttention = async () => {
+      try {
+        const attentionData = await apiFetch<AttentionResponse>(
+          `/api/v1/cases/${encodeURIComponent(id)}/attention`,
+          { method: 'GET', schema: AttentionResponseSchema },
+        );
+        if (active) {
+          setAttentionState({ status: 'ready', data: attentionData });
+          setNow(attentionData.updatedAt);
+        }
+      } catch {
+        if (active) setAttentionState({ status: 'error', data: null });
+      }
+    };
+
+    const loadEvents = async () => {
+      try {
+        const eventItems = await loadStaffEvents(id);
+        if (active) setEventsState({ status: 'ready', data: eventItems });
+      } catch {
+        if (active) setEventsState({ status: 'error', data: [] });
+      }
+    };
+
+    const loadEvidence = async () => {
+      try {
+        const evidenceItems = await loadCaseEvidence(id);
+        if (active) setEvidenceState({ status: 'ready', data: evidenceItems });
+      } catch {
+        if (active) setEvidenceState({ status: 'error', data: [] });
+      }
+    };
+
+    void Promise.allSettled([
+      loadAttention(),
+      loadEvents(),
+      loadEvidence(),
+    ]);
+    return () => { active = false; };
+  }, [id, caseResponse]);
 
   if (loading) {
     return (
@@ -313,7 +328,7 @@ function DoctorCaseDetail() {
       <ShellLayout>
         <ErrorBanner
           title="Case unavailable"
-          message="We could not load this case. Check that it belongs to your provider, then try again."
+          message={error ?? 'We could not load this case.'}
         />
         <Link href="/doctor" className="mt-4 inline-block text-sm font-semibold text-teal-900 underline">
           Back to worklist
@@ -322,11 +337,11 @@ function DoctorCaseDetail() {
     );
   }
 
-  if (getDoctorCaseViewMode(caseResponse) === 'REFERRAL_PACKET') {
-    return <ReferralPacketView packet={caseResponse as ReferralPacket} />;
+  if (caseResponse.view === 'REFERRAL_PACKET') {
+    return <ReferralPacketView packet={caseResponse} preview={preview} />;
   }
 
-  const detail = caseResponse as CaseDetailDoctor;
+  const detail = caseResponse;
   const owner = detail.owner.kind === 'USER'
     ? detail.owner.name
     : detail.owner.kind === 'QUEUE'
@@ -375,6 +390,28 @@ function DoctorCaseDetail() {
             <div><dt className="text-xs font-semibold text-slate-500">Review draft</dt><dd className="mt-1 text-sm text-slate-900">{detail.explanations.some((item) => item.status === 'APPROVED' && item.current) ? 'Approved review fields are reflected above.' : 'No approved review fields yet.'}</dd></div>
           </dl>
         </Card>
+
+        {detail.state === 'NEW' ? (
+          <DoctorReview
+            key={detail.reviewDraft.draftHash}
+            detail={detail}
+            transition={preview.status === 'ready' ? preview.items.find((item) => item.transitionKey === 'REVIEW_CASE') : undefined}
+            busy={busy}
+            needsReload={needsReload}
+            onReload={() => void runReviewAction(async () => {}, 'Case reloaded.')}
+            runAction={runReviewAction}
+          />
+        ) : detail.state === 'CLINICIAN_REVIEWED' && (
+          <Card title="Reviewed" headingLevel={2}>
+            <p className="text-sm">
+              {detail.reviewReadiness.resultReviewedDispatched
+                ? 'The coordinator sent the update to the patient.'
+                : 'The coordinator now sends the update to the patient. The update is waiting to be sent.'}
+            </p>
+          </Card>
+        )}
+        <div role="status" className="text-sm font-medium text-slate-800">{feedback}</div>
+        <DoctorTransitions preview={preview} />
 
         <Card
           title="Operational attention"
@@ -446,14 +483,10 @@ function DoctorCaseDetail() {
           </Card>
         </div>
 
-        <Card title="Explanations" headingLevel={2}>
-          {explanationsState.status === 'loading' ? (
-            <div className="flex justify-center py-4"><Spinner label="Loading explanations…" /></div>
-          ) : explanationsState.status === 'error' ? (
-            <SectionLoadError />
-          ) : explanationsState.data.length ? (
+        {detail.state !== 'NEW' && <Card title="Explanations" headingLevel={2}>
+          {detail.explanations.length ? (
             <ul className="space-y-3">
-              {explanationsState.data.map((item) => {
+              {detail.explanations.map((item) => {
                 const status = !item.current ? 'STALE' : item.status;
                 return (
                   <li key={item.id} className="rounded-lg border border-slate-200 p-3">
@@ -467,7 +500,7 @@ function DoctorCaseDetail() {
               })}
             </ul>
           ) : <EmptyState title="No explanations recorded" />}
-        </Card>
+        </Card>}
 
         <Card title="Evidence" headingLevel={2}>
           {evidenceState.status === 'loading' ? (
@@ -515,5 +548,6 @@ function DoctorCaseDetail() {
 }
 
 export default function DoctorCasePage() {
-  return <RoleGuard allowedRole="DOCTOR"><DoctorCaseDetail /></RoleGuard>;
+  const { id } = useParams<{ id: string }>();
+  return <RoleGuard allowedRole="DOCTOR"><DoctorCaseDetail key={id} id={id} /></RoleGuard>;
 }

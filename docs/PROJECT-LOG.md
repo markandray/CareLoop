@@ -875,6 +875,56 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
+## T-303b — Progress
+
+**2026-12-02** — Codex
+
+- Added the review draft form, progress indicator, bilingual explanation generation and approval, and Mark reviewed action to the doctor case page.
+- Added a Reviewed panel with the server's patient-update dispatch status and a read-only What can happen next panel with server-provided blocker messages.
+- Added accessible action feedback, submission locking, and refreshed case and transition data after successful actions.
+- `npm run lint` returned `EXIT=0`. `npm test` returned `EXIT=0` with 336 tests across 20 files. `npx tsc --noEmit -p client` returned `EXIT=0`.
+- The branch and `main` point to the same starting commit, `526713e`. `git merge main` returned `EXIT=128` because Git could not create `.git/ORIG_HEAD.lock`. Staging returned `EXIT=128` because Git could not create `.git/index.lock`. The changes are in the working tree.
+- Ready for owner verification. Run `npm run lint`, `npm test`, and `npx tsc --noEmit -p client` serially, then use the checklist with the seeded demo.
+
+### D-069 — Doctor view and transition eligibility (T-303b)
+
+**Decision:** Render Review for NEW cases in the shared `FULL` response under the doctor role guard. Use the `REVIEW_CASE` transition preview to control eligibility, and validate the submitted evidence against the shared schema.
+
+**Reason:** The doctor endpoint uses `FULL` as its discriminator. The transition preview carries the server's eligibility decision and blocker messages.
+
+### D-070 — Approval details (T-303b)
+
+**Decision:** Match each explanation ID to its `EXPLANATION_APPROVED` event in the staff case payload and display the event actor and time.
+
+**Reason:** The explanation DTO carries status and currency, while the staff event carries audit metadata.
+
+### D-071 — Staff labels and errors (T-303b)
+
+**Decision:** Keep the English review-code labels in a separate export in `en.ts`. Use recognized validation-detail field keys with fixed English messages.
+
+**Reason:** Staff screens use English. The patient translation dictionary retains matching keys, and the review form avoids displaying raw API error text.
+
+## T-303b — Tests
+
+- Doctor review steps select one current step and explain locked steps for all 32 readiness combinations.
+- Doctor review steps use the server current flag to explain regeneration after a stale approval.
+- REVIEW_CASE evidence submits exactly the shared shape with current approved IDs in language order.
+- REVIEW_CASE evidence rejects missing, stale, unapproved, duplicate, and malformed evidence.
+- Doctor review errors map every shared error code, fetch failures, status zero, and recognized validation field details to friendly copy.
+- Review draft form validates selected codes, allows an omitted note, enforces the shared note limit, and labels every shared review option in English.
+- Existing CSS class directionality and i18n dictionary parity tests passed.
+
+## T-303b — Limitations
+
+Visual verification, browser interaction, and live API integration were not run. No browser or Docker was used. Confirmation and referral actions are deferred to T-303c.
+
+### Manual checklist
+
+1. Sign in as the seeded `doctor.screening` account and open CL-1015 from the doctor worklist.
+2. On CL-1015, confirm the form starts without a saved draft. Try Generate, Approve, and Mark reviewed out of order. Check the disabled controls, step reasons, and server blockers. Fill the selects, save, generate, and inspect both previews and the Arabic clinical-review notice. Approve each language and check the approver and time. Mark reviewed and verify the Reviewed panel and the coordinator's dispatch status.
+3. Open CL-1002. Confirm the fields are prefilled and there are no explanations. Generate both languages and approve them. Before marking reviewed, change and save a draft field. Confirm the previous approvals are stale, Mark reviewed is blocked, and the panel asks you to regenerate and approve again. Regenerate, reapprove, and mark reviewed.
+4. Open an accessible CLOSED case. Confirm that What can happen next is read-only and reports that no next steps are available when the server returns an empty list.
+
 ## T-303p — Progress
 
 **2026-11-07** — Codex
@@ -889,7 +939,7 @@ T-303p partial implementation on `task/T-303p-case-view`; merged `main` before t
 
 *Next: Ready for owner verification; run lint/build/unit tests and DB tests with Docker access, complete route tests and manual/browser walkthrough.*
 
-### D-069 — Confirmatory-result evidence records an explicit `NEEDS_REFERRAL` or `NOT_CONFIRMED` (T-303p)
+### D-072 — Confirmatory-result evidence records an explicit `NEEDS_REFERRAL` or `NOT_CONFIRMED` (T-303p)
 
 **Decision:** Confirmatory-result evidence records an explicit `NEEDS_REFERRAL` or `NOT_CONFIRMED` outcome; the two confirmation exit transitions require their matching outcome
 
@@ -903,25 +953,25 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-070 — Explanation = templates first, optional LLM, clinician approval (T-401)
+### D-073 — Explanation = templates first, optional LLM, clinician approval (T-401)
 
 **Decision:** Explanation = templates first, optional LLM, clinician approval
 
 **Reason:** Safe, works offline, defensible
 
-### D-071 — Explanation output is template-only by default; an optional (T-401)
+### D-074 — Explanation output is template-only by default; an optional (T-401)
 
 **Decision:** Explanation output is template-only by default; an optional provider remains behind the interface
 
 **Reason:** Provides safe, deterministic behavior without requiring an external service
 
-### D-072 — Arabic explanations show an inline banner and footer (T-401)
+### D-075 — Arabic explanations show an inline banner and footer (T-401)
 
 **Decision:** Arabic explanations show an inline banner and footer note stating the text is not clinically reviewed
 
 **Reason:** Makes the translation limitation visible where patients read the explanation
 
-### D-073 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
+### D-076 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
 
 **Decision:** Generated explanation output always declares `clinicallyReviewed: false`; Arabic also carries an explicit not-clinically-reviewed translation note. Notification DTOs continue to omit that boolean.
 
@@ -959,13 +1009,13 @@ T-401b API completed on `task/T-401b-explanation-api`: merged `main` before work
 
 *Next: T-401 complete; continue with T-402 UI approval integration and owner review.*
 
-### D-074 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
+### D-077 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
 
 **Decision:** Persisted explanation rows carry the canonical structured-input SHA-256 hash; current approvals are those matching the case's present structured draft
 
 **Reason:** Retains stale drafts as history while making draft edits invalidate approvals without mutating prior explanation rows
 
-### D-075 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
+### D-078 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
 
 **Decision:** Explanation history is indexed, not unique, by `(caseId, language, createdAt)`
 
@@ -979,7 +1029,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-076 — Rate metrics restricted to cases created > 30 (T-403)
+### D-079 — Rate metrics restricted to cases created > 30 (T-403)
 
 **Decision:** Rate metrics restricted to cases created > 30 days ago or closed cases
 
@@ -1009,7 +1059,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-077 — Local Docker is the primary hosting path, decided (T-702)
+### D-080 — Local Docker is the primary hosting path, decided (T-702)
 
 **Decision:** Local Docker is the primary hosting path, decided on Day 18
 
@@ -1023,7 +1073,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-078 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
+### D-081 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
 
 **Decision:** Demo pathway is “Adult comprehensive screening, abnormal finding”
 
@@ -1045,13 +1095,13 @@ T-703a completed on `task/T-703a-demo-seed`; merged `main` before implementation
 
 *Next: Owner reviews the seeded workflow and demo-account map; clock advance remains a presentation-stage action.*
 
-### D-079 — T-703a adds demo patient accounts through the existing (T-703a)
+### D-082 — T-703a adds demo patient accounts through the existing (T-703a)
 
 **Decision:** T-703a adds demo patient accounts through the existing seed upsert helper because `POST /patients` is listed in docs/05 but has no mounted implementation
 
 **Reason:** Keeps the requested HTTP demo workflow on real endpoints while reusing the established account/patient upsert for the missing create-patient action; the API contract mismatch is recorded in docs/05
 
-### D-080 — `npm run demo:reset` may destructively reset only a (T-703a)
+### D-083 — `npm run demo:reset` may destructively reset only a (T-703a)
 
 **Decision:** `npm run demo:reset` may destructively reset only a non-production database when `ALLOW_DEMO_RESET=true`; local Compose enables the flag and the script prints the database name first
 
