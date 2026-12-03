@@ -520,3 +520,77 @@ describe('state machine table and evaluator', () => {
     }
   });
 });
+
+function preview(input: EvaluateTransitionInput) {
+  const { transitionKey, expectedState, actor, case: snapshot, facts, now } = input;
+  return evaluateTransition({ mode: 'PREVIEW', transitionKey, expectedState, actor, case: snapshot, facts, now });
+}
+
+describe('honest transition preview', () => {
+  it.each(TransitionKeySchema.options)('%s shares fact and actor checks with execution', (key) => {
+    const input = baseInput(key);
+    expect(preview(input)).toMatchObject({ ok: true });
+    expect(evaluateTransition(input)).toMatchObject({ ok: true });
+
+    for (const fact of transitionTable[key].requiredFacts) {
+      const missing = { ...input, facts: { ...input.facts, [fact]: undefined } };
+      const result = preview(missing);
+      expect(result).toMatchObject({ ok: false, code: 'EVIDENCE_MISSING' });
+      expect(evaluateTransition(missing)).toEqual(result);
+    }
+
+    for (const actor of [
+      { ...input.actor, role: 'PATIENT' as const },
+      { ...input.actor, providerId: NEXT_PROVIDER },
+    ]) {
+      const result = preview({ ...input, actor });
+      expect(result).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+      expect(evaluateTransition({ ...input, actor })).toEqual(result);
+    }
+
+    const closed = { ...input, expectedState: 'CLOSED' as const, case: { ...input.case, state: 'CLOSED' as const } };
+    expect(preview(closed)).toMatchObject({ ok: false, code: 'INVALID_TRANSITION' });
+  });
+
+  it.each(['CREATE_REFERRAL_FROM_REVIEW', 'CREATE_REFERRAL_AFTER_CONFIRMATION', 'REASSIGN_REFERRAL'] as const)(
+    '%s defers consent for a selected destination',
+    (key) => {
+      const input = baseInput(key);
+      input.facts.receivingProviderConsentActive = false;
+      expect(preview(input)).toMatchObject({
+        ok: true,
+        notes: ['Consent is checked when you choose the receiving provider.'],
+      });
+      expect(evaluateTransition(input)).toMatchObject({ ok: false, code: 'CONSENT_REQUIRED' });
+    },
+  );
+
+  it('blocks when the known receiving provider lacks consent', () => {
+    const input = baseInput('ACCEPT_REFERRAL');
+    input.facts.receivingProviderConsentActive = false;
+    expect(preview(input)).toEqual({ ok: false, code: 'CONSENT_REQUIRED' });
+    expect(evaluateTransition(input)).toEqual(preview(input));
+  });
+
+  it.each(['RESCHEDULE_APPOINTMENT', 'REASSIGN_REFERRAL'] as const)(
+    '%s advertises a needed delay reason and requires it on execution',
+    (key) => {
+      const input = baseInput(key);
+      input.facts.caseOverdue = true;
+      input.delayReason = undefined;
+      expect(preview(input)).toMatchObject({ ok: true, needsDelayReason: true });
+      expect(evaluateTransition(input)).toEqual({ ok: false, code: 'DELAY_REASON_REQUIRED' });
+    },
+  );
+
+  it('checks an optional closure proposal when the submitted form selects it', () => {
+    const input = baseInput('CLOSE_COMPLETED_CARE');
+    input.facts.closureProposalExists = false;
+    expect(preview(input)).toMatchObject({ ok: true, notes: [expect.stringContaining('optional')] });
+    expect(evaluateTransition(input)).toMatchObject({ ok: true });
+    expect(evaluateTransition({
+      ...input,
+      evidence: { ...validEvidence('CLOSE_COMPLETED_CARE'), closureProposalId: USER_ID },
+    })).toMatchObject({ ok: false, code: 'EVIDENCE_MISSING', details: { required: 'closureProposalExists' } });
+  });
+});

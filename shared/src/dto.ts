@@ -404,7 +404,7 @@ export type CaseViewResponse = z.infer<typeof CaseViewResponseSchema>;
 
 export const AvailableTransitionBlockCodeSchema = z.enum(['FORBIDDEN', 'EVIDENCE_MISSING', 'CONSENT_REQUIRED', 'DELAY_REASON_REQUIRED', 'INVALID_TRANSITION']);
 export const AvailableTransitionBlockSchema = StrictObject({ code: AvailableTransitionBlockCodeSchema, message: z.string() });
-export const AvailableTransitionSchema = StrictObject({ transitionKey: z.string(), label: z.string(), allowed: z.boolean(), blockedBy: z.array(AvailableTransitionBlockSchema), requiredEvidenceFields: z.array(z.string()), needsDelayReason: z.boolean() });
+export const AvailableTransitionSchema = StrictObject({ transitionKey: z.string(), label: z.string(), allowed: z.boolean(), blockedBy: z.array(AvailableTransitionBlockSchema), notes: z.array(z.string()), requiredEvidenceFields: z.array(z.string()), needsDelayReason: z.boolean() });
 export type AvailableTransition = z.infer<typeof AvailableTransitionSchema>;
 export const AvailableTransitionsResponseSchema = z.array(AvailableTransitionSchema);
 

@@ -359,6 +359,15 @@ describe('T-105b transition HTTP routes', () => {
     assert.equal(coordinatorResponse.status, 200);
     const coordinatorRows = await coordinatorResponse.json() as Array<{ transitionKey: string }>;
     assert.ok(coordinatorRows.length > 0);
+    assert.deepEqual(coordinatorRows.find((row) => row.transitionKey === 'CREATE_REFERRAL_FROM_REVIEW'), {
+      transitionKey: 'CREATE_REFERRAL_FROM_REVIEW',
+      label: 'Create referral from review',
+      allowed: true,
+      blockedBy: [],
+      notes: ['Consent is checked when you choose the receiving provider.'],
+      requiredEvidenceFields: ['toProviderId', 'referralReason'],
+      needsDelayReason: false,
+    });
     assert.ok(coordinatorRows.every((row) => row.transitionKey !== 'REVIEW_CASE'));
     assert.equal((await api('DOCTOR_RECEIVING', 'GET', `/cases/${item.id}/available-transitions`)).status, 404);
     assert.equal((await api('PATIENT', 'GET', `/cases/${item.id}/available-transitions`)).status, 403);

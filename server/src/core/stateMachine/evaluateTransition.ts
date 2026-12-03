@@ -61,16 +61,26 @@ export interface TransitionFacts {
   } | null;
 }
 
-export interface EvaluateTransitionInput {
+interface TransitionInput {
   transitionKey: TransitionKey;
   expectedState: CaseState | null;
   actor: TransitionActor;
   case: TransitionCaseSnapshot;
   facts: TransitionFacts;
-  evidence: unknown;
-  delayReason?: DelayReason;
   now: Date;
 }
+
+export type EvaluateTransitionInput = TransitionInput & {
+  mode?: 'EXECUTE';
+  evidence: unknown;
+  delayReason?: DelayReason;
+};
+
+export type PreviewTransitionInput = TransitionInput & {
+  mode: 'PREVIEW';
+  evidence?: never;
+  delayReason?: never;
+};
 
 export type TransitionOwner =
   | { kind: 'USER'; userId: string }
@@ -115,6 +125,25 @@ export type TransitionEvaluation =
       details?: Record<string, unknown>;
     };
 
+type TransitionFailure = Extract<TransitionEvaluation, { ok: false }>;
+
+type TransitionPreview = TransitionFailure | {
+  ok: true;
+  needsDelayReason: boolean;
+  notes: string[];
+};
+
+/** These transitions choose a destination in the form, even if a prior referral exists. */
+export function choosesReceivingProvider(key: TransitionKey): boolean {
+  return key === 'CREATE_REFERRAL_FROM_REVIEW' ||
+    key === 'CREATE_REFERRAL_AFTER_CONFIRMATION' ||
+    key === 'REASSIGN_REFERRAL';
+}
+
+export function needsDelayReason(key: TransitionKey, facts: TransitionFacts): boolean {
+  return key === 'RESCHEDULE_APPOINTMENT' || (key === 'REASSIGN_REFERRAL' && facts.caseOverdue === true);
+}
+
 const boolFactNames: ReadonlySet<TransitionFactKey> = new Set([
   'caseAssignedToDoctor',
   'reviewDraftExists',
@@ -139,7 +168,12 @@ const boolFactNames: ReadonlySet<TransitionFactKey> = new Set([
 /** Purely evaluates state, permissions, database-resolved facts, evidence, and SLA output. */
 export function evaluateTransition(
   input: EvaluateTransitionInput,
-): TransitionEvaluation {
+): TransitionEvaluation;
+export function evaluateTransition(input: PreviewTransitionInput): TransitionPreview;
+export function evaluateTransition(
+  input: EvaluateTransitionInput | PreviewTransitionInput,
+): TransitionEvaluation | TransitionPreview {
+  const preview = input.mode === 'PREVIEW';
   // Stale-state checking deliberately precedes all other validation and authorization.
   if (input.expectedState !== input.case.state) {
     return {
@@ -187,15 +221,18 @@ export function evaluateTransition(
   );
   if (providerFailure) return providerFailure;
 
-  const parsedEvidence = definition.evidenceSchema.safeParse(input.evidence);
-  if (!parsedEvidence.success) {
-    return {
-      ok: false,
-      code: 'VALIDATION_ERROR',
-      details: parsedEvidence.error.flatten(),
-    };
+  let evidence: Record<string, unknown> | undefined;
+  if (!preview) {
+    const parsedEvidence = definition.evidenceSchema.safeParse(input.evidence);
+    if (!parsedEvidence.success) {
+      return {
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        details: parsedEvidence.error.flatten(),
+      };
+    }
+    evidence = parsedEvidence.data as Record<string, unknown>;
   }
-  const evidence = parsedEvidence.data as Record<string, unknown>;
 
   for (const factName of definition.requiredFacts) {
     if (factName === 'reviewRoute') {
@@ -233,7 +270,7 @@ export function evaluateTransition(
     }
   }
 
-  if (evidence.closureProposalId && input.facts.closureProposalExists !== true) {
+  if (evidence?.closureProposalId && input.facts.closureProposalExists !== true) {
     return {
       ok: false,
       code: 'EVIDENCE_MISSING',
@@ -241,7 +278,8 @@ export function evaluateTransition(
     };
   }
 
-  const receivingProviderId = targetProviderId(input, evidence);
+  const deferredConsent = preview && choosesReceivingProvider(input.transitionKey);
+  const receivingProviderId = deferredConsent ? undefined : targetProviderId(input, evidence);
   if (
     receivingProviderId &&
     input.case.originProviderId &&
@@ -251,9 +289,6 @@ export function evaluateTransition(
     return { ok: false, code: 'CONSENT_REQUIRED' };
   }
 
-  if (input.transitionKey === 'RESCHEDULE_APPOINTMENT' && !input.delayReason) {
-    return { ok: false, code: 'DELAY_REASON_REQUIRED' };
-  }
   if (
     input.transitionKey === 'REASSIGN_REFERRAL' &&
     input.facts.caseOverdue === undefined
@@ -264,7 +299,16 @@ export function evaluateTransition(
       details: { required: 'caseOverdue', observed: 'unknown' },
     };
   }
-  if (input.transitionKey === 'REASSIGN_REFERRAL' && input.facts.caseOverdue && !input.delayReason) {
+  const delayRequired = needsDelayReason(input.transitionKey, input.facts);
+  if (evidence === undefined) {
+    const notes: string[] = [];
+    if (deferredConsent) notes.push('Consent is checked when you choose the receiving provider.');
+    if (definition.closureReason && input.facts.closureProposalExists !== true) {
+      notes.push('A closure proposal is optional. Any proposal supplied must already be recorded for this case.');
+    }
+    return { ok: true, needsDelayReason: delayRequired, notes };
+  }
+  if (delayRequired && !input.delayReason) {
     return { ok: false, code: 'DELAY_REASON_REQUIRED' };
   }
 
@@ -302,9 +346,10 @@ export function evaluateTransition(
 
 function validateProviderRelationship(
   relationship: ProviderRelationship | undefined,
-  input: EvaluateTransitionInput,
-): TransitionEvaluation | null {
+  input: EvaluateTransitionInput | PreviewTransitionInput,
+): TransitionFailure | null {
   if (!relationship || relationship === 'ANY') return null;
+  if (input.mode === 'PREVIEW' && input.transitionKey === 'CREATE_CASE' && !input.case.originProviderId) return null;
   const expectedProviderId =
     relationship === 'OWN_PROVIDER'
       ? input.case.originProviderId ??
@@ -317,7 +362,7 @@ function validateProviderRelationship(
           : input.facts.currentReferral?.toProviderId ?? input.case.receivingProviderId ?? undefined
       : relationship === 'SENDING_PROVIDER'
         ? input.facts.currentReferral?.fromProviderId ?? input.case.sendingProviderId ?? input.case.originProviderId
-        : targetProviderId(input, (input.evidence ?? {}) as Record<string, unknown>) ??
+        : targetProviderId(input, input.evidence as Record<string, unknown> | undefined) ??
           input.facts.currentReferral?.toProviderId ??
           input.case.receivingProviderId;
 
@@ -339,10 +384,10 @@ function validateProviderRelationship(
 }
 
 function targetProviderId(
-  input: EvaluateTransitionInput,
-  evidence: Record<string, unknown>,
+  input: TransitionInput,
+  evidence?: Record<string, unknown>,
 ): string | undefined {
-  if (typeof evidence.toProviderId === 'string') return evidence.toProviderId;
+  if (typeof evidence?.toProviderId === 'string') return evidence.toProviderId;
   return (
     input.facts.currentReferral?.toProviderId ??
     input.case.receivingProviderId ??
@@ -352,7 +397,7 @@ function targetProviderId(
 
 function resolveOwner(
   rule: OwnerRule,
-  input: EvaluateTransitionInput,
+  input: TransitionInput,
   evidence: Record<string, unknown>,
 ): { ok: true; owner: TransitionOwner } | { ok: false; code: 'EVIDENCE_MISSING'; details: Record<string, unknown> } {
   if (rule.kind === 'NONE') return { ok: true, owner: { kind: 'UNASSIGNED' } };
@@ -382,7 +427,7 @@ function resolveOwner(
 
 function resolveDueAt(
   rule: { slaKey: keyof typeof workflowConfig.slaMs; base: 'NOW' | 'SCHEDULED_AT' | 'FOLLOW_UP_AT' } | null,
-  input: EvaluateTransitionInput,
+  input: TransitionInput,
   evidence: Record<string, unknown>,
 ):
   | { ok: true; dueAt: Date | null }

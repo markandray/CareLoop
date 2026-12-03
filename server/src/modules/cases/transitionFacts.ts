@@ -13,7 +13,7 @@ import type {
   EvaluateTransitionInput,
   TransitionFacts,
 } from '../../core/stateMachine/evaluateTransition';
-import type { TransitionActor } from '../../core/stateMachine/evaluateTransition';
+import { choosesReceivingProvider, type TransitionActor } from '../../core/stateMachine/evaluateTransition';
 import { workflowConfig } from '../../config/workflowConfig';
 import { hashExplanationInput } from '../explanation/provider';
 import { ReviewDraftFieldsSchema } from '@careloop/shared';
@@ -22,10 +22,10 @@ type Transaction = Prisma.TransactionClient;
 type CaseRecord = Prisma.ScreeningCaseGetPayload<object>;
 type EvidenceInput = Record<string, unknown>;
 
-export interface TransitionFactContext {
-  now: Date;
-  evidence: EvidenceInput;
-}
+export type TransitionFactContext = { now: Date } & (
+  | { mode?: 'EXECUTE'; evidence: EvidenceInput }
+  | { mode: 'PREVIEW'; evidence?: never }
+);
 
 export interface LoadedTransitionFacts {
   facts: TransitionFacts;
@@ -59,10 +59,13 @@ export async function loadFacts(
   });
   const currentReferral = referrals[0] ?? null;
   const currentAppointment = currentReferral?.appointments[0] ?? null;
+  const preview = context.mode === 'PREVIEW';
   const targetProviderId =
-    typeof context.evidence.toProviderId === 'string'
-      ? context.evidence.toProviderId
-      : currentReferral?.toProviderId;
+    preview && choosesReceivingProvider(key)
+      ? undefined
+      : typeof context.evidence?.toProviderId === 'string'
+        ? context.evidence.toProviderId
+        : currentReferral?.toProviderId;
 
   const milestoneWhere: Prisma.ContactAttemptWhereInput = {
     caseId: caseRecord.id,
@@ -101,13 +104,13 @@ export async function loadFacts(
         })
       : Promise.resolve(null),
     (() => {
-      const ids = context.evidence.approvedExplanationIds;
+      const ids = context.evidence?.approvedExplanationIds;
       const inputHash = currentDraftHash(caseRecord);
-      return inputHash && Array.isArray(ids) && ids.every((id) => typeof id === 'string')
+      return inputHash && (preview || (Array.isArray(ids) && ids.every((id) => typeof id === 'string')))
       ? tx.explanationDraft.findMany({
             where: {
               caseId: caseRecord.id,
-              id: { in: ids as string[] },
+              ...(!preview ? { id: { in: ids as string[] } } : {}),
               status: ExplanationStatus.APPROVED,
               inputHash,
             },
@@ -147,7 +150,7 @@ export async function loadFacts(
       where: { caseId: caseRecord.id, type: CaseEventType.ESCALATION_RAISED },
       select: { id: true },
     }),
-    typeof context.evidence.closureProposalId === 'string'
+    typeof context.evidence?.closureProposalId === 'string'
       ? tx.evidence.findFirst({
           where: {
             id: context.evidence.closureProposalId,
@@ -195,8 +198,7 @@ export async function loadFacts(
         ? reviewRoute
         : null,
     approvedExplanationExists:
-      approvedExplanationRows.length === 2 &&
-      new Set(approvedExplanationRows.map((row) => row.language)).size === 2 &&
+      (preview || approvedExplanationRows.length === 2) &&
       approvedExplanationRows.some((row) => row.language === 'EN') &&
       approvedExplanationRows.some((row) => row.language === 'AR'),
     resultReviewedDispatched: Boolean(reviewedNotificationEvent),

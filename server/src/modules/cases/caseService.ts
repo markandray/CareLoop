@@ -64,6 +64,7 @@ export async function createCase(
   return withTransaction(dependencies.prisma, async (tx) => {
     const now = dependencies.clock.now();
     const decision = evaluateTransition({
+      mode: 'EXECUTE',
       transitionKey: 'CREATE_CASE',
       expectedState: null,
       actor: {

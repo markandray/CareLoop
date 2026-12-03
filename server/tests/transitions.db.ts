@@ -15,6 +15,7 @@ import {
 import {
   TransitionEvidenceSchemas,
   TransitionKeySchema,
+  transitionMatrix,
   type TransitionEvidenceByKey,
   type TransitionKey,
   type TransitionRequest,
@@ -24,7 +25,8 @@ import { appendEvent } from '../src/core/eventLog';
 import { executeTransition, type TransitionServiceDependencies } from '../src/modules/cases/transitionService';
 import { getCase } from '../src/modules/cases/caseService';
 import { evaluateTransition } from '../src/core/stateMachine/evaluateTransition';
-import { transitionTable } from '../src/core/stateMachine/transitionTable';
+import { listTransitionPreviews } from '../src/modules/cases/transitionPreview';
+import { transitionTable, type TransitionFactKey } from '../src/core/stateMachine/transitionTable';
 import { loadFacts } from '../src/modules/cases/transitionFacts';
 import type { CaseActor } from '../src/modules/cases/caseVisibility';
 import { hashExplanationInput } from '../src/modules/explanation/provider';
@@ -694,7 +696,10 @@ async function provider(label: string) {
   return prisma.provider.create({ data: { name: `T105 ${label} ${suffix}`, type: ProviderType.HOSPITAL } });
 }
 
-async function prepareTransitionFixture(key: Exclude<TransitionKey, 'CREATE_CASE'>) {
+async function prepareTransitionFixture(
+  key: Exclude<TransitionKey, 'CREATE_CASE'>,
+  missing?: TransitionFactKey,
+) {
   const definition = transitionTable[key];
   const state = definition.from as CaseState;
   const route = key === 'REQUEST_CONFIRMATION'
@@ -705,13 +710,26 @@ async function prepareTransitionFixture(key: Exclude<TransitionKey, 'CREATE_CASE
   const withDraft = key === 'REVIEW_CASE' || key === 'REQUEST_CONFIRMATION' || key === 'CREATE_REFERRAL_FROM_REVIEW';
   const item = await makeCase(state, withDraft, route, doctorOrigin);
   const explanationIds = await approvedExplanations(item.id);
-  await seedReviewedSent(item.id);
+  if (missing !== 'resultReviewedDispatched') await seedReviewedSent(item.id);
+  if (missing === 'reviewRoute') {
+    await prisma.screeningCase.update({ where: { id: item.id }, data: { reviewRoute: null } });
+  }
+  if (missing === 'caseAssignedToDoctor') {
+    await prisma.screeningCase.update({ where: { id: item.id }, data: { ownerUserId: null } });
+  }
+  if (missing === 'reviewDraftExists') {
+    await prisma.screeningCase.update({ where: { id: item.id }, data: { reviewDraftNextStepCode: null } });
+  }
+  if (missing === 'approvedExplanationExists') {
+    await prisma.explanationDraft.update({ where: { id: explanationIds[1] }, data: { inputHash: 'stale' } });
+  }
 
   let referralId: string | null = null;
-  if (['REFERRAL_PENDING', 'REFERRAL_ACCEPTED', 'APPOINTMENT_SCHEDULED', 'CARE_STARTED'].includes(state)) {
-    const status = key === 'REASSIGN_REFERRAL'
+  if (!(missing === 'currentReferralExists' && key !== 'ACCEPT_REFERRAL') && ['REFERRAL_PENDING', 'REFERRAL_ACCEPTED', 'APPOINTMENT_SCHEDULED', 'CARE_STARTED'].includes(state)) {
+    const status = (key === 'REASSIGN_REFERRAL' && missing !== 'currentReferralReassignable') ||
+      (key === 'ACCEPT_REFERRAL' && missing === 'currentReferralExists')
       ? 'REJECTED'
-      : state === 'REFERRAL_PENDING'
+      : (state === 'REFERRAL_PENDING' || missing === 'currentReferralAccepted')
         ? 'PENDING'
         : 'ACCEPTED';
     const referral = await prisma.referral.create({
@@ -730,9 +748,11 @@ async function prepareTransitionFixture(key: Exclude<TransitionKey, 'CREATE_CASE
   }
 
   let appointmentId: string | null = null;
-  if (state === 'APPOINTMENT_SCHEDULED' || state === 'CARE_STARTED') {
+  if (missing !== 'currentAppointmentExists' && (state === 'APPOINTMENT_SCHEDULED' || state === 'CARE_STARTED')) {
     assert.ok(referralId);
-    const status = state === 'CARE_STARTED' || key === 'START_CARE' ? 'ATTENDED' : 'SCHEDULED';
+    const status = missing === 'currentAppointmentReschedulable' ||
+      (missing !== 'attendedAppointmentExists' && (state === 'CARE_STARTED' || key === 'START_CARE'))
+      ? 'ATTENDED' : 'SCHEDULED';
     const appointment = await prisma.appointment.create({
       data: {
         referralId,
@@ -747,7 +767,8 @@ async function prepareTransitionFixture(key: Exclude<TransitionKey, 'CREATE_CASE
     appointmentId = appointment.id;
   }
 
-  if (key === 'CLOSE_NOT_CONFIRMED' || key === 'CREATE_REFERRAL_AFTER_CONFIRMATION') {
+  if (missing !== 'confirmatoryResultNotConfirmed' && missing !== 'confirmatoryResultNeedsReferral' &&
+    (key === 'CLOSE_NOT_CONFIRMED' || key === 'CREATE_REFERRAL_AFTER_CONFIRMATION')) {
     await prisma.evidence.create({
       data: {
         caseId: item.id,
@@ -758,7 +779,7 @@ async function prepareTransitionFixture(key: Exclude<TransitionKey, 'CREATE_CASE
       },
     });
   }
-  if (key.includes('PATIENT_DECLINED')) {
+  if (key.includes('PATIENT_DECLINED') && missing !== 'patientDeclineRecorded') {
     await prisma.evidence.create({
       data: {
         caseId: item.id,
@@ -770,7 +791,7 @@ async function prepareTransitionFixture(key: Exclude<TransitionKey, 'CREATE_CASE
     });
   }
   if (key.includes('UNREACHABLE')) {
-    await prisma.evidence.create({
+    if (missing !== 'escalationEventExists') await prisma.evidence.create({
       data: {
         caseId: item.id,
         kind: 'ESCALATION_RECORD',
@@ -779,7 +800,7 @@ async function prepareTransitionFixture(key: Exclude<TransitionKey, 'CREATE_CASE
         createdAt: now,
       },
     });
-    for (let index = 0; index < 3; index += 1) {
+    for (let index = 0; index < (missing === 'failedContactAttemptsForMilestone' ? 2 : 3); index += 1) {
       await prisma.contactAttempt.create({
         data: {
           caseId: item.id,
@@ -912,6 +933,7 @@ async function makeCase(
   ownerUserId: string | null,
   caseProviderId = originId,
 ) {
+  const isClosed = state === 'CLOSED';
   const row = await prisma.screeningCase.create({
     data: {
       patientId,
@@ -932,10 +954,12 @@ async function makeCase(
       intakeUrgency: 'ROUTINE',
       urgencyLabel: state === 'NEW' ? null : 'ROUTINE',
       state,
-      ownerUserId,
+      closureReason: isClosed ? 'COMPLETED_CARE' : null,
+      closedAt: isClosed ? now : null,
+      ownerUserId: isClosed ? null : ownerUserId,
       ownerQueueRole: null,
       ownerQueueProviderId: null,
-      dueAt: new Date(now.getTime() + 2 * 24 * 60 * 60_000),
+      dueAt: isClosed ? null : new Date(now.getTime() + 2 * 24 * 60 * 60_000),
       createdAt: now,
       updatedAt: now,
     },
@@ -1023,3 +1047,146 @@ async function assertCode(promise: Promise<unknown>, code: string) {
     return true;
   });
 }
+
+const previewKeys = TransitionKeySchema.options.filter((key) => key !== 'CREATE_CASE');
+
+async function previewFixture(
+  key: Exclude<TransitionKey, 'CREATE_CASE'>,
+  missing?: TransitionFactKey,
+) {
+  const fixture = await prepareTransitionFixture(key, missing);
+  const actor = transitionActor(key);
+  const evidence = evidenceForTransition(key, fixture.explanationIds, fixture.referralId);
+  const payload = {
+    transitionKey: key,
+    expectedState: transitionTable[key].from,
+    evidence,
+    ...(key === 'RESCHEDULE_APPOINTMENT' ? { delayReason: 'APPOINTMENT_RESCHEDULED' } : {}),
+  } as TransitionRequest;
+  return { ...fixture, actor, payload };
+}
+
+test('T-304c every prepared case transition previews as allowed and executes with valid evidence', async (t) => {
+  for (const key of previewKeys) {
+    await t.test(key, async () => {
+      const { caseId, actor, payload } = await previewFixture(key);
+      const previews = await listTransitionPreviews(dependencies, actor, caseId);
+      const preview = previews.find((entry) => entry.transitionKey === key);
+      assert.equal(preview?.allowed, true, JSON.stringify(preview));
+      assert.deepEqual(preview.blockedBy, []);
+      assert.deepEqual(preview.requiredEvidenceFields, transitionMatrix.find((entry) => entry.key === key)?.evidenceFields);
+      await executeTransition(dependencies, actor, caseId, payload);
+    });
+  }
+});
+
+test('T-304c removing each persisted required fact blocks preview and submission', async (t) => {
+  for (const key of previewKeys) {
+    for (const missing of transitionTable[key].requiredFacts) {
+      await t.test(`${key}: ${missing}`, async () => {
+        const { caseId, actor, payload } = await previewFixture(key, missing);
+        if (key === 'SCHEDULE_APPOINTMENT' && missing === 'currentReferralExists') {
+          // The receiving provider loses case visibility when the referral is absent.
+          await assertCode(listTransitionPreviews(dependencies, actor, caseId), 'NOT_FOUND');
+          await assertCode(executeTransition(dependencies, actor, caseId, payload), 'NOT_FOUND');
+          return;
+        }
+        const preview = (await listTransitionPreviews(dependencies, actor, caseId))
+          .find((entry) => entry.transitionKey === key);
+        assert.equal(preview?.allowed, false);
+        assert.equal(preview.blockedBy[0]?.code, 'EVIDENCE_MISSING');
+        assert.match(preview.blockedBy[0]?.message ?? '', new RegExp(missing));
+        await assertCode(executeTransition(dependencies, actor, caseId, payload), 'EVIDENCE_MISSING');
+      });
+    }
+  }
+});
+
+test('T-304c a visible case with the wrong transition provider is forbidden for preview and submission', async () => {
+  const { caseId, payload } = await previewFixture('START_CARE');
+  const wrongProvider = actor(doctorOrigin, 'DOCTOR', originId);
+  const preview = (await listTransitionPreviews(dependencies, wrongProvider, caseId))
+    .find((entry) => entry.transitionKey === 'START_CARE');
+  assert.equal(preview?.allowed, false);
+  assert.equal(preview.blockedBy[0]?.code, 'FORBIDDEN');
+  await assertCode(executeTransition(dependencies, wrongProvider, caseId, payload), 'FORBIDDEN');
+});
+
+test('T-304c case previews list exactly the current state and role keys, with only the read audit', async (t) => {
+  for (const state of Object.values(CaseState)) {
+    for (const role of ['DOCTOR', 'COORDINATOR'] as const) {
+      await t.test(`${state}: ${role}`, async () => {
+        const { id } = await makeCase(state, false, null, null);
+        const staff = actor(role === 'DOCTOR' ? doctorOrigin : coordinatorOrigin, role, originId);
+        const before = await counts(id);
+        const previews = await listTransitionPreviews(dependencies, staff, id);
+        assert.deepEqual(previews.map((entry) => entry.transitionKey), transitionMatrix
+          .filter((entry) => entry.from === state && entry.allowedRoles.some((allowed) => allowed === role))
+          .map((entry) => entry.key));
+        await assertCounts(id, { ...before, audits: before.audits + 1 });
+        const audits = await prisma.auditLog.findMany({ where: { entityId: id } });
+        assert.deepEqual(audits.map((entry) => entry.action), ['AVAILABLE_TRANSITIONS_READ']);
+      });
+    }
+  }
+});
+
+test('T-304c overdue reassignment defers the replacement provider and requires a delay reason in the form', async () => {
+  const { caseId, actor, payload } = await previewFixture('REASSIGN_REFERRAL');
+  await prisma.screeningCase.update({ where: { id: caseId }, data: { dueAt: new Date(now.getTime() - 1) } });
+  const preview = (await listTransitionPreviews(dependencies, actor, caseId))
+    .find((entry) => entry.transitionKey === 'REASSIGN_REFERRAL');
+  assert.equal(preview?.allowed, true);
+  assert.equal(preview.needsDelayReason, true);
+  assert.deepEqual(preview.notes, ['Consent is checked when you choose the receiving provider.']);
+  await assertCode(executeTransition(dependencies, actor, caseId, payload), 'DELAY_REASON_REQUIRED');
+  await executeTransition(dependencies, actor, caseId, { ...payload, delayReason: 'PROVIDER_DELAY' } as TransitionRequest);
+});
+
+test('T-304c every case transition rejects a wrong role and wrong provider at the shared evaluator', async (t) => {
+  for (const key of previewKeys) {
+    await t.test(key, async () => {
+      const { caseId, actor, payload } = await previewFixture(key);
+      const wrongRole = { ...actor, role: 'ADMIN' as const };
+      const wrongProvider = { ...actor, providerId: alternateId };
+      const row = await prisma.screeningCase.findUniqueOrThrow({ where: { id: caseId } });
+      const { facts } = await prisma.$transaction((tx) =>
+        loadFacts(tx, row, key, actor, { mode: 'PREVIEW', now }));
+      for (const denied of [wrongRole, wrongProvider]) {
+        const deniedPreview = evaluateTransition({
+          mode: 'PREVIEW', transitionKey: key, expectedState: row.state, actor: denied,
+          case: { state: row.state, originProviderId: row.originProviderId }, facts, now,
+        });
+        assert.equal(deniedPreview.ok, false);
+        assert.equal(deniedPreview.code, 'FORBIDDEN');
+      }
+      await assertCode(executeTransition(dependencies, wrongRole, caseId, payload), 'FORBIDDEN');
+      await assertCode(listTransitionPreviews(dependencies, wrongProvider, caseId), 'NOT_FOUND');
+      await assertCode(executeTransition(dependencies, wrongProvider, caseId, payload), 'NOT_FOUND');
+    });
+  }
+});
+
+test('T-304c known referral consent gates both paths while a new destination is checked at submission', async () => {
+  const existing = await previewFixture('CLOSE_REFERRAL_TRANSFERRED_OUT');
+  const selecting = await previewFixture('CREATE_REFERRAL_AFTER_CONFIRMATION');
+  const consent = await prisma.consent.findFirstOrThrow({
+    where: { patientId, providerId: receivingId, scope: 'CROSS_PROVIDER_REFERRAL' },
+  });
+  await prisma.consent.update({ where: { id: consent.id }, data: { revokedAt: now } });
+  try {
+    const existingPreview = (await listTransitionPreviews(dependencies, existing.actor, existing.caseId))
+      .find((entry) => entry.transitionKey === existing.payload.transitionKey);
+    assert.equal(existingPreview?.allowed, false);
+    assert.equal(existingPreview.blockedBy[0]?.code, 'CONSENT_REQUIRED');
+    await assertCode(executeTransition(dependencies, existing.actor, existing.caseId, existing.payload), 'CONSENT_REQUIRED');
+
+    const selectingPreview = (await listTransitionPreviews(dependencies, selecting.actor, selecting.caseId))
+      .find((entry) => entry.transitionKey === selecting.payload.transitionKey);
+    assert.equal(selectingPreview?.allowed, true);
+    assert.ok(selectingPreview.notes.some((note) => note.includes('Consent')));
+    await assertCode(executeTransition(dependencies, selecting.actor, selecting.caseId, selecting.payload), 'CONSENT_REQUIRED');
+  } finally {
+    await prisma.consent.update({ where: { id: consent.id }, data: { revokedAt: consent.revokedAt } });
+  }
+});

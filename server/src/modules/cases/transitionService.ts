@@ -79,9 +79,10 @@ export async function executeTransition(
       userId: actor.userId,
       role: actor.role,
       providerId: actor.providerId,
-    }, { now, evidence: asEvidenceRecord(transition.evidence) });
+    }, { now, mode: 'EXECUTE', evidence: asEvidenceRecord(transition.evidence) });
 
     const evaluation = evaluateTransition({
+      mode: 'EXECUTE',
       transitionKey: transition.transitionKey,
       expectedState: transition.expectedState,
       actor: {

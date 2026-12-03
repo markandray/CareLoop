@@ -1065,25 +1065,59 @@ Server source inspection found preview issues that need owner verification. Clos
 4. Start a fresh CL-1006 run. Use the admin demo clock to advance 25 hours, then 47 more hours without clearing the first escalation. As the screening doctor, open the LEVEL_2 case, enter a 10–500 character action plan and choose a delay reason. Verify the level clears, the due date resets, and the timeline records the resolution and delay reason. Check the coordinator has no Level 2 resolution form.
 5. Open cases out of order and check the blocker text. Try referral creation before result-update dispatch, acceptance after rejection, and Start care before attendance. Open the same available action in two sessions, complete it in one, then submit the stale form in the other. Verify the case-changed announcement and refresh. Verify the doctor has no scheduling or attendance control and the sending provider has no rejection control on a cross-provider referral.
 
-### D-079 — Explanation = templates first, optional LLM, clinician approval (T-401)
+## T-304c — Progress
+
+**2026-12-03**
+
+1. Added a fact-only PREVIEW mode for state, actor, provider, and workflow readiness.
+2. Shared evaluator checks with EXECUTE, which still validates submitted evidence before applying the transition.
+3. Kept the case-scoped response and shared evidence field list, added notes, and replaced placeholder evidence with persisted facts. A successful GET writes a single read audit.
+4. Added per-key node:test database coverage and pure Vitest coverage.
+5. Documented preview semantics in the architecture and API reference.
+
+Ready for owner verification. Run `npx tsc --noEmit -p server`, `npm run lint`, `npm test`, and `npm run test:db` serially from the repo root, with Docker available for the last command.
+
+### D-079 — Fact checks and form inputs (T-304c)
+
+Delay reasons are form requirements. The preview reports them and execution enforces them. The current referral determines consent when the destination is fixed. Referral creation and reassignment defer consent to the submitted destination. Closure proposals remain optional under the existing API. A submitted proposal ID must refer to evidence already recorded for that case.
+
+### D-080 — Preserve scoped disclosure (T-304c)
+
+The endpoint lists current-state transitions for the caller's role. A visible case can expose a transition-level FORBIDDEN blocker. Requests outside case visibility still receive NOT_FOUND. The pure evaluator tests cover role and provider denials independently of HTTP visibility.
+
+## T-304c — Tests
+
+- `npx tsc --noEmit -p server` exited 0.
+- `npm test` exited 0, with 424 passing tests across 22 files.
+- Root lint exited 1 on two unused bindings in a new unit test helper. The bindings were removed. Targeted ESLint across all changed TypeScript files exited 0. The focused state-machine suite exited 0 with 99 passing tests after the correction.
+- The database specs cover eligible forms for all 24 case transition keys, persisted fact removals, role and provider denials, state/role listings, read-only audits, overdue reassignment, current and deferred consent, and the HTTP response shape.
+- An additional TypeScript check including the DB specs exited 2 on four pre-existing fixture type errors involving draft hash input and the route fixture's narrow case-state union. The requested server typecheck covers production source and passed.
+
+## T-304c — Limitations
+
+Docker info exited 1 because the sandbox denied Docker socket access. The database tests were NOT executed.
+
+Staging exited 128 because `.git/index.lock` could not be created. Changes remain in the working tree on `task/T-304c-preview-mode`, which started at T-304b commit `885604b`. The requested merge exited 128 because Git could not create `ORIG_HEAD.lock`. The ancestry check exited 0 and confirmed that `main` is already an ancestor of HEAD.
+
+### D-081 — Explanation = templates first, optional LLM, clinician approval (T-401)
 
 **Decision:** Explanation = templates first, optional LLM, clinician approval
 
 **Reason:** Safe, works offline, defensible
 
-### D-080 — Explanation output is template-only by default; an optional (T-401)
+### D-082 — Explanation output is template-only by default; an optional (T-401)
 
 **Decision:** Explanation output is template-only by default; an optional provider remains behind the interface
 
 **Reason:** Provides safe, deterministic behavior without requiring an external service
 
-### D-081 — Arabic explanations show an inline banner and footer (T-401)
+### D-083 — Arabic explanations show an inline banner and footer (T-401)
 
 **Decision:** Arabic explanations show an inline banner and footer note stating the text is not clinically reviewed
 
 **Reason:** Makes the translation limitation visible where patients read the explanation
 
-### D-082 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
+### D-084 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
 
 **Decision:** Generated explanation output always declares `clinicallyReviewed: false`; Arabic also carries an explicit not-clinically-reviewed translation note. Notification DTOs continue to omit that boolean.
 
@@ -1121,13 +1155,13 @@ T-401b API completed on `task/T-401b-explanation-api`: merged `main` before work
 
 *Next: T-401 complete; continue with T-402 UI approval integration and owner review.*
 
-### D-083 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
+### D-085 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
 
 **Decision:** Persisted explanation rows carry the canonical structured-input SHA-256 hash; current approvals are those matching the case's present structured draft
 
 **Reason:** Retains stale drafts as history while making draft edits invalidate approvals without mutating prior explanation rows
 
-### D-084 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
+### D-086 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
 
 **Decision:** Explanation history is indexed, not unique, by `(caseId, language, createdAt)`
 
@@ -1141,7 +1175,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-085 — Rate metrics restricted to cases created > 30 (T-403)
+### D-087 — Rate metrics restricted to cases created > 30 (T-403)
 
 **Decision:** Rate metrics restricted to cases created > 30 days ago or closed cases
 
@@ -1171,7 +1205,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-086 — Local Docker is the primary hosting path, decided (T-702)
+### D-088 — Local Docker is the primary hosting path, decided (T-702)
 
 **Decision:** Local Docker is the primary hosting path, decided on Day 18
 
@@ -1185,7 +1219,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-087 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
+### D-089 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
 
 **Decision:** Demo pathway is “Adult comprehensive screening, abnormal finding”
 
@@ -1207,13 +1241,13 @@ T-703a completed on `task/T-703a-demo-seed`; merged `main` before implementation
 
 *Next: Owner reviews the seeded workflow and demo-account map; clock advance remains a presentation-stage action.*
 
-### D-088 — T-703a adds demo patient accounts through the existing (T-703a)
+### D-090 — T-703a adds demo patient accounts through the existing (T-703a)
 
 **Decision:** T-703a adds demo patient accounts through the existing seed upsert helper because `POST /patients` is listed in docs/05 but has no mounted implementation
 
 **Reason:** Keeps the requested HTTP demo workflow on real endpoints while reusing the established account/patient upsert for the missing create-patient action; the API contract mismatch is recorded in docs/05
 
-### D-089 — `npm run demo:reset` may destructively reset only a (T-703a)
+### D-091 — `npm run demo:reset` may destructively reset only a (T-703a)
 
 **Decision:** `npm run demo:reset` may destructively reset only a non-production database when `ALLOW_DEMO_RESET=true`; local Compose enables the flag and the script prints the database name first
 

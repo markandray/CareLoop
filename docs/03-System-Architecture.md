@@ -17,6 +17,8 @@ flowchart LR
 
 The workflow policy is kept in a single TypeScript table. The following section is generated from `server/src/core/stateMachine/transitionTable.ts`; regenerate it with `npm run docs:state-machine` after changing the policy.
 
+The staff transition preview uses the same state, actor, provider, and recorded fact checks as execution. The preview is honest. An allowed action means the server would accept a correctly filled form while those facts still hold. Preview reads the current case and records a read audit. It reports whether the form needs a delay reason and identifies checks that depend on form choices, such as consent for a new receiving provider. Execution reloads facts under the case lock, validates the submitted evidence, and writes the outcome atomically.
+
 The attention module is a read-time operational projection. `attentionEngine.ts` is pure; `attentionService.ts` batch-loads referrals, appointments, contacts, consultations, and follow-ups for a page of cases, then applies `workflowConfig.ts`. Role visibility reuses `caseVisibility`. Scores and levels are not persisted, and staff case projections carry only the summary needed by their worklists.
 
 The escalation module shares the attention engine's pure `overdueInfo` function and adds a threshold policy plus a periodic transactional sweep. A PostgreSQL transaction advisory lock prevents overlapping sweep passes. The sweep loads operational snapshots in batches and writes only level increases; failed-contact, referral-reassignment, and consent-revocation triggers remain in their originating transactions. `server.ts` owns the interval and uses the injected persisted demo clock. Resolve and owner assignment routes keep event, case update, and audit writes together.
