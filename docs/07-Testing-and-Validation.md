@@ -1,5 +1,32 @@
 # Testing and Validation
 
+## How to run and read the tests
+
+Run the commands independently from the repository root and wait for each to exit.
+
+- `npm test` runs the database-free Vitest suite in the server, shared and client workspaces. The T-601 run exited 0 with **454 tests passing across 23 files**.
+- `npm run test:db` runs the Node test runner against a disposable PostgreSQL database through Compose. Use the [README test setup](../README.md#tests). The suite resets `careloop_test` and takes an advisory lock to reject overlapping runs. T-601 did not run it.
+
+OWNER TO CONFIRM: DB suite count
+
+| Risk | Database-free checks | Database-backed coverage in the repository |
+| --- | --- | --- |
+| Privacy and access | Role and provider eligibility in transition evaluation, plus patient-safe labels and projections | Authentication, patient isolation, provider scope, consent revocation and redacted responses |
+| State machine and evidence | Allowed states, actor rules, missing evidence and closure gates | HTTP workflow transitions, persisted evidence, invalid requests and closure |
+| Concurrency and atomicity | Transition preconditions and stale-state checks | Competing writes, transactional rollback and consistency of case, evidence, events and audit |
+| Audit | Event and actor contracts | Append-only enforcement, read auditing, and event/audit attribution |
+| Escalation timing | Clock arithmetic, rule scores and escalation thresholds | Sweep persistence, clock triggers, resolution and idempotence |
+| Previews | Fact-only evaluation versus evidence validation on execution | Scoped preview responses, persisted prerequisites and read auditing |
+| Patient safety text | Bilingual template validation, safe labels and Arabic review notice | Current-hash approval and filtering of unapproved or stale explanations |
+
+## Unverified or manual
+
+- Live Compose setup, demo reset, the PostgreSQL suite and a production build were outside this run.
+- Complete the seeded walkthrough in English and Arabic, including both CL-1006 thresholds and closure, then check keyboard, focus, announcements, contrast and narrow/wide RTL layouts. Browser verification is manual.
+- The dedicated analytics and cohort simulation are unimplemented, so there are no simulation results or language-group outcome measures to validate.
+
+The sections below retain historical task evidence and checklists. Their results refer to the revisions recorded in those sections.
+
 ## T-303a — Doctor worklist, case view, and case creation browser checklist
 
 Use both seeded doctor accounts from the README: the doctor at each provider. For each doctor, sign in and check `/doctor`, open one case from every seeded workflow stage (NEW, CLINICIAN_REVIEWED, CONFIRMATION_PENDING, REFERRAL_PENDING, REFERRAL_ACCEPTED, APPOINTMENT_SCHEDULED, CARE_STARTED, and CLOSED where in scope), then check `/doctor/cases/new`.

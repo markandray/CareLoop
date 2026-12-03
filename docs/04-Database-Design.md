@@ -6,7 +6,7 @@ This schema stores the lifecycle state and the records needed to explain each ha
 
 ```mermaid
 erDiagram
-    Provider ||--o{ User : employs
+    Provider o|--o{ User : employs
     User ||--o| Patient : profile
     Patient ||--o{ ScreeningCase : has
     Provider ||--o{ ScreeningCase : originates
@@ -45,9 +45,9 @@ A case owner is one user **or** one role/provider queue. Both may be absent for 
 ## Tables
 
 - **User** — login identity, role, provider affiliation, and preferred language. `Patient` is a one-to-one profile for patient users.
-- **Provider** — simulated screening centre, hospital, or clinic. It anchors provider-scoped access, case origin, referral routing, queue ownership, and consent.
+- **Provider** — simulated screening centre, hospital, or clinic. It stores a unique `name` and optional Arabic display name `nameAr`. It anchors provider-scoped access, case origin, referral routing, queue ownership, and consent.
 - **Patient** — synthetic MRN, date of birth, preferred language/channel, and the patient account link.
-- **ScreeningCase** — one actionable screening result and its current state, clinical approval fields, owner, due date, acknowledgement timestamps, escalation level, escalation start time, and closure facts. While `NEW`, `reviewDraftSummary`, `reviewDraftNextStep`, `reviewDraftResultCategoryCode`, `reviewDraftNextStepCode`, and `reviewDraftUrgencyLabel` hold the clinician's pending review draft. `reviewRoute` stores the selected `CONFIRMATION` or `REFERRAL` route and remains available after review. `escalatedAt` is set while the case is above `LEVEL_0` and cleared at `LEVEL_0`; its PostgreSQL sequence generates public IDs such as `CL-1001` (starting at 1001).
+- **ScreeningCase** — one actionable screening result and its current state, clinical approval fields, owner, due date, acknowledgement timestamps, escalation level, escalation start time, and closure facts. `reviewDraftSummary`, `reviewDraftNextStep`, `reviewDraftResultCategoryCode`, `reviewDraftNextStepCode`, `reviewDraftUrgencyLabel`, and `reviewDraftDoctorNote` store clinician review inputs. Edits are allowed only in `NEW`. Approval writes the approved fields and retains the structured inputs for current-hash explanation checks. `reviewRoute` stores the selected `CONFIRMATION` or `REFERRAL` route and remains available after review. `escalatedAt` is set while the case is above `LEVEL_0` and cleared at `LEVEL_0`; its PostgreSQL sequence generates public IDs such as `CL-1001` (starting at 1001).
 - **CaseEvent** — append-only lifecycle and in-state events, with optional state endpoints, actor type and user actor ID, timestamp, and structured payload. System events use `actorType = SYSTEM`; user events require a user actor ID.
 - **Evidence** — structured supporting records for transitions and closure decisions, attributed to the user who recorded them.
 - **Referral** — a provider-to-provider handoff with nullable `reason` and `respondedAt` recording when the receiving provider accepts or rejects it. Reassignment creates a new row; the former row can be retained as `SUPERSEDED` with any rejection reason intact.
@@ -56,32 +56,38 @@ A case owner is one user **or** one role/provider queue. Both may be absent for 
 - **FollowUp** — an owned action and due date during care. Its status is `OPEN`, `COMPLETED`, or `CANCELLED`.
 - **Consult** — patient-to-clinician or clinician-to-clinician question, response, participants, and status.
 - **Notification** — in-app outbox entry with recipient, channel label, language, template key, queued/sent timestamps, and nullable per-notification `acknowledgedAt`; it does not store clinical message text. Acknowledgement time is set once for that notification, independently of the case-level `acknowledgedAt` used for the initial `result_reviewed` attention rule.
-- **ExplanationDraft** — localized template/LLM output and its draft/approval state, including the approving clinician and approval time. `inputHash` binds each row to the canonical structured review draft; prior hash rows are retained as stale history. History allows multiple rows per case/language even when the injectable clock gives them the same timestamp.
-- **Consent** — patient authorization for a receiving provider and scope, retained as a grant/revocation record rather than overwritten.
+- **ExplanationDraft** — localized template output with a stored source enum that also reserves `LLM` and its draft/approval state, including the approving clinician and approval time. `inputHash` binds each row to the canonical structured review draft; prior hash rows are retained as stale history. History allows multiple rows per case/language even when the injectable clock gives them the same timestamp.
+- **Consent** — patient authorization for a receiving provider and scope, with separate grant rows. Revocation timestamps the existing grant in `revokedAt`.
 - **AuditLog** — append-only record of actor type, optional user actor ID, action, entity type/id, and time for security and administrative auditing. `SYSTEM` identifies automation; `USER` requires an actor ID.
-- **SystemSetting** — keyed JSON configuration with update time and optional user attribution. The demo clock offset is stored here so it survives a server restart; the same table backs admin configuration reads and writes.
+- **SystemSetting** — keyed JSON configuration with update time and optional user attribution. The demo clock stores its millisecond offset here as a JSON number under `demoClockOffsetMs`, so the offset survives a server restart. General admin configuration endpoints are planned.
 
 Escalation history is not stored in a mutable child table: each increase and clear is represented by an immutable `CaseEvent` row, with the corresponding `AuditLog` record. `ScreeningCase.escalationLevel` and `escalatedAt` are the current overlay projection; the sweep updates them only when the required level rises, and resolution clears them in the same transaction as its event and audit rows.
 
-`SystemSetting` is added by the seventh, additive migration. The clock stores its millisecond offset as a JSON number under the stable `demoClockOffsetMs` key; changing or resetting the demo clock updates this row through Prisma.
+## Migrations in application order
 
-The eighth additive migration adds the nullable review-draft fields and route to `ScreeningCase`. The route uses a checked `VARCHAR` rather than a Prisma enum so the agreed enums remain unchanged. The three draft values must be either all absent or all present; after `REVIEW_CASE`, the service copies them into approved case fields and clears the draft columns while retaining `reviewRoute`.
-
-The ninth additive migration adds nullable `Referral.reason` and `Appointment.location` text fields. Referral creation and appointment scheduling/rescheduling populate them from transition evidence; patient-facing appointment projections read `location` from the appointment row.
-
-The tenth additive migration adds nullable `reviewDraftResultCategoryCode` and `reviewDraftNextStepCode` columns so the structured explanation catalog selections can be retained with the existing clinician review draft. They remain nullable for existing and pre-catalog drafts.
-
-The eleventh additive migration adds `ExplanationDraft.inputHash` (legacy rows receive a non-current sentinel hash) and `ScreeningCase.reviewDraftDoctorNote`. The twelfth migration replaces the unique `(caseId, language, createdAt)` index with a non-unique history lookup index so regenerating after an edit cannot collide when two writes share a clock timestamp.
-
-The thirteenth additive migration, `20261107010000_notification_acknowledged_at`, adds nullable `Notification.acknowledgedAt` (`TIMESTAMPTZ(3)`) without changing existing notification rows. It records the time an individual sent notification is acknowledged; the existing `ScreeningCase.acknowledgedAt` rule remains limited to `result_reviewed`.
+1. `20261103041049_init` — Creates the initial tables, enums, indexes, constraints, and public case ID sequence.
+2. `20261103041249_normalize_case_id_default` — Normalizes the SQL default for sequence-generated case IDs.
+3. `20261103042000_append_only_logs` — Adds triggers that reject updates, deletes, and truncation of the two logs.
+4. `20261103043000_open_case_due_at` — Requires a due date for every open case.
+5. `20261103045000_actor_type_followup_status` — Adds actor attribution and the follow-up status enum, and ensures appointment delay reason exists.
+6. `20261103052000_escalation_and_referral_response` — Adds escalation and referral response timestamps.
+7. `20261103053147_system_setting` — Creates keyed JSON settings with optional user attribution.
+8. `20261104000000_case_review_draft_fields` — Adds the nullable review summary, next step, urgency, and checked route.
+9. `20261104010000_referral_reason_appointment_location` — Adds optional referral reason and appointment location.
+10. `20261104020000_review_draft_catalog_codes` — Adds nullable result-category and next-step catalog codes.
+11. `20261104030000_explanation_input_hash` — Adds explanation input hashes and a nullable review draft doctor note.
+12. `20261104040000_explanation_history_index` — Makes the case/language/timestamp explanation history index non-unique.
+13. `20261104050000_appointment_attended_at` — Adds the nullable appointment attendance timestamp.
+14. `20261107010000_notification_acknowledged_at` — Adds nullable per-notification acknowledgement time independently of case acknowledgement.
+15. `20261202000000_provider_arabic_name` — Adds nullable Arabic provider display names.
 
 ## Enum contract
 
 The enums `Role`, `ActorType`, `CaseState`, `FollowUpStatus`, `Urgency`, `ClosureReason`, `EscalationLevel`, `ReferralStatus`, `AppointmentStatus`, `ConsultKind`, `ConsultStatus`, `ExplanationStatus`, `ExplanationSource`, `Language`, `ProviderType`, `ContactChannel`, `ContactOutcome`, `NotificationStatus`, `ConsentScope`, `DelayReason`, `NotificationTemplateKey`, and `CaseEventType` use the agreed names and values. `AttentionLevel` and overdue are not database fields.
 
-`EvidenceKind` is proposed from the lifecycle and closure evidence descriptions in spec sections 1.1 and 1.3:
+The Prisma `EvidenceKind` enum includes the following values.
 
-| Proposed value              | Evidence represented                                                                           |
+| Value                       | Evidence represented                                                                           |
 | --------------------------- | ---------------------------------------------------------------------------------------------- |
 | `SCREENING_INTAKE`          | Screening type, finding category, preliminary summary, recommended action, and intake urgency. |
 | `APPROVED_CLINICAL_PLAN`    | Clinician-approved summary, next step, urgency, and route.                                     |
@@ -115,20 +121,16 @@ The enums `Role`, `ActorType`, `CaseState`, `FollowUpStatus`, `Urgency`, `Closur
 - `Notification(userId, status)` supports a patient's queued/sent inbox. `(caseId, createdAt)` supports the case communication history. The nullable acknowledgement timestamp distinguishes unread and seen notifications without changing delivery status.
 - `Referral(caseId)` is the required lookup for referral history by case; receiving/sending provider status indexes support provider queues.
 - Patient/provider case indexes support patient history and provider-scoped lists. Referral, appointment, contact attempt, follow-up, consult, consent, explanation, and audit indexes align with their owner/status/time or parent-record lookups.
-- Unique indexes on user email, patient user, synthetic MRN, provider name, and explanation `(caseId, language, createdAt)` prevent duplicate identities and duplicate drafts at the same timestamp for one language.
+- Unique indexes on user email, patient user, synthetic MRN, provider name, prevent duplicate identities. The explanation history index on `(caseId, language, createdAt)` is non-unique.
 - `SystemSetting.key` is the primary key, providing the unique lookup used by configuration and the clock.
 
 ## Append-only enforcement
 
 Prisma has no schema syntax for PostgreSQL triggers or check constraints. The generated initial migration is created with `prisma migrate dev --create-only`; its SQL is amended to create the public-ID sequence and the owner, closure, reassignment, referral, appointment, contact, notification, explanation, and consult checks. A follow-up SQL migration requires `dueAt` for every open case. The custom append-only migration installs `BEFORE UPDATE OR DELETE` triggers on `CaseEvent` and `AuditLog` and also rejects `TRUNCATE`. The shared trigger function raises SQLSTATE `55000` for any such mutation.
 
-## Seed plan
+## Demo seed
 
-No seed script is included in T-002. The planned seed data is synthetic and should provide:
-
-- One screening-centre provider, at least two receiving providers (for example, a hospital and clinic), and accounts for all four roles. Include two doctors affiliated with different providers, one coordinator, one admin, and at least one patient.
-- Cases distributed across `NEW`, `CLINICIAN_REVIEWED`, `CONFIRMATION_PENDING`, `REFERRAL_PENDING`, `REFERRAL_ACCEPTED`, `APPOINTMENT_SCHEDULED`, `CARE_STARTED`, and `CLOSED`, with routine/urgent urgency, user/queue/unassigned ownership, pending/rejected/superseded referrals, appointments, consent, explanation, evidence, notifications, and events sufficient to demonstrate the workflow.
-- Only fabricated names, MRNs, dates, case findings, and account credentials. Use sequence-generated case IDs; do not hard-code IDs that conflict with `CL-1001` onward.
+The demo seeds synthetic providers and accounts for all four roles, then creates cases through the API across the workflow. Cases use sequence-generated IDs. See the [README quick start](../README.md#quick-start) for the guarded local reset.
 
 ## Resolved decisions
 
@@ -136,7 +138,7 @@ No seed script is included in T-002. The planned seed data is synthetic and shou
 2. **Follow-up status:** `FollowUpStatus` is `OPEN`, `COMPLETED`, or `CANCELLED`; `FollowUp.status` uses this enum and defaults to `OPEN`.
 3. **Delay reasons:** `Appointment.delayReason` is nullable. The API must require a delay reason for corrective actions on overdue cases and store it in the `DELAY_REASON_RECORDED` event payload. This keeps the reason with the corrective action in the append-only timeline.
 4. **Escalation and referral response timestamps:** `ScreeningCase.escalatedAt` is set when `escalationLevel` rises above `LEVEL_0` and cleared when it returns to `LEVEL_0`; it supports the LEVEL_3 timer for LEVEL_2 cases uncleared for 48 hours. `Referral.respondedAt` is set when accepted or rejected; it starts the rejected-referral reassignment window and anchors the time-to-referral-acceptance metric.
-5. **Review draft storage:** While a case remains `NEW`, the three review draft values live on `ScreeningCase`; the selected route is retained in `reviewRoute` after review so both `CLINICIAN_REVIEWED` exits can be checked against the doctor's choice. Migration eight adds these nullable columns without changing earlier migrations or enum values.
+5. **Review draft storage:** The review inputs live on `ScreeningCase`. After approval, the case retains `reviewRoute` so both `CLINICIAN_REVIEWED` exits can be checked against the doctor's choice. The retained structured review fields also let the API identify explanations for the current input hash.
 6. **Contact-attempt milestone links:** Clients provide no milestone IDs. The server derives the case's current referral or appointment and writes a link from that same case; attempts at distinct workflow milestones are counted separately.
 
 ## Spec issues

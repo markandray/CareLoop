@@ -1237,6 +1237,24 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
+## T-601 — Progress
+
+**2026-12-04** — Rewrote the README and limitations statement, added the problem statement and reviewer reading order, documented current test coverage, and reconciled the database design and API route inventory with source. Ready for owner verification.
+
+### D-090 — Use recorded expectations for the demo (T-601)
+
+The walkthrough uses a new case for review and notification, then switches to seeded CL-1006 for a repeatable overdue referral. Both clock thresholds are expectations from the recorded regression. The coordinator's LEVEL_1 resolution uses a separate run so it cannot reset the timer during the LEVEL_2 demonstration.
+
+## T-601 — Tests
+
+- `npm test` exited 0 with 454 passing tests across 23 files.
+- Static inventory matched all 42 mounted routes to the API tables. The remaining 13 documented operations are planned.
+- Owner verification commands are `docker compose up --build -d`, `npm run demo:reset`, `npm test`, and `npm run test:db`. Run the test commands one at a time. Use the database and demo setup steps in the README.
+
+## T-601 — Limitations
+
+The full demo, both patient languages, and the DB suite remain for owner verification. No browser, Docker, or production build was run. Git staging and merge both exited 128 because the sandbox denied lock-file writes. The branch started at the same commit as main and the documentation remains in the working tree.
+
 ## T-601a — Progress
 
 **2026-11-06** — Codex
@@ -1253,7 +1271,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-090 — Local Docker is the primary hosting path, decided (T-702)
+### D-091 — Local Docker is the primary hosting path, decided (T-702)
 
 **Decision:** Local Docker is the primary hosting path, decided on Day 18
 
@@ -1267,7 +1285,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-091 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
+### D-092 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
 
 **Decision:** Demo pathway is “Adult comprehensive screening, abnormal finding”
 
@@ -1289,13 +1307,13 @@ T-703a completed on `task/T-703a-demo-seed`; merged `main` before implementation
 
 *Next: Owner reviews the seeded workflow and demo-account map; clock advance remains a presentation-stage action.*
 
-### D-092 — T-703a adds demo patient accounts through the existing (T-703a)
+### D-093 — T-703a adds demo patient accounts through the existing (T-703a)
 
 **Decision:** T-703a adds demo patient accounts through the existing seed upsert helper because `POST /patients` is listed in docs/05 but has no mounted implementation
 
 **Reason:** Keeps the requested HTTP demo workflow on real endpoints while reusing the established account/patient upsert for the missing create-patient action; the API contract mismatch is recorded in docs/05
 
-### D-093 — `npm run demo:reset` may destructively reset only a (T-703a)
+### D-094 — `npm run demo:reset` may destructively reset only a (T-703a)
 
 **Decision:** `npm run demo:reset` may destructively reset only a non-production database when `ALLOW_DEMO_RESET=true`; local Compose enables the flag and the script prints the database name first
 
