@@ -1067,6 +1067,8 @@ Server source inspection found preview issues that need owner verification. Clos
 
 ## T-304c — Progress
 
+- Fixed the CLOSED preview fixtures to set a closure reason and the fixed `closedAt`, with no owner or due date, as required by the database constraint.
+
 **2026-12-03**
 
 1. Added a fact-only PREVIEW mode for state, actor, provider, and workflow readiness.
@@ -1099,25 +1101,71 @@ Docker info exited 1 because the sandbox denied Docker socket access. The databa
 
 Staging exited 128 because `.git/index.lock` could not be created. Changes remain in the working tree on `task/T-304c-preview-mode`, which started at T-304b commit `885604b`. The requested merge exited 128 because Git could not create `ORIG_HEAD.lock`. The ancestry check exited 0 and confirmed that `main` is already an ancestor of HEAD.
 
-### D-081 — Explanation = templates first, optional LLM, clinician approval (T-401)
+## T-306 — Progress
+
+**2026-12-03** — Codex
+
+1. Added an English demo clock panel with preset and custom advances, a native reset confirmation, and live status feedback.
+2. Added paginated case metrics, numeric workflow state bars, and a refresh every 30 seconds and after clock actions.
+3. Added the ten highest-scoring cases from the attention list with links, due times, overdue indicators, and suggested actions.
+4. Reused the staff case detail and owner picker for admin. The admin screen exposes owner assignment on open cases through the audited owner endpoint. Unsupported responses display a plain unavailable message.
+5. Added 22 pure helper tests. The full suite passed with `EXIT=0` (454 tests in 23 files), including the class scan and i18n parity. The final targeted admin helper run passed with `EXIT=0` (22 tests).
+6. `npm run lint` returned `EXIT=1` for a no-argument `new Date()` in admin dashboard loading. Corrected it using the existing client time pattern and ran targeted ESLint on the final corrections with `EXIT=0`. The single requested `npx tsc --noEmit -p client` run returned `EXIT=0`. `git diff --check` returned `EXIT=0`.
+
+The existing `task/T-306-admin-page` branch started at the same commit as `main` (`7a3280f`). Git rejected the merge and staging with `EXIT=128` because its lock files are read-only in this session. Changes remain in the working tree.
+
+Ready for owner verification. Run `npm run lint`, `npm test` and `npx tsc --noEmit -p client` serially on the final tree, then follow the manual checklist.
+
+### D-081 — Case and attention totals (T-306)
+
+The case list sets the cohort. Attention levels are joined by case ID, with the case-list attention summary as fallback. Closed cases contribute to workflow and closure totals. For closure reasons and NEW cases with no confirmed urgency, the dashboard reads the missing fields from the scoped admin detail endpoint in batches of up to ten concurrent reads. The attention endpoint supplies score order and overdue duration.
+
+### D-082 — Larger custom clock advances (T-306)
+
+The advance request contract caps the amount at 365 regardless of unit. The form converts eligible larger inputs to a coarser unit if conversion preserves the exact duration in milliseconds. The server requires an integer millisecond offset. Some durations within 30 days, such as 483 minutes, cannot satisfy both constraints in a single supported payload. The form reports the limitation before sending, which avoids changing time or running partial escalation sweeps.
+
+## T-306 — Tests
+
+- Empty and mixed case summaries, closure reasons, attention fallback, and cursor pagination with nine, ten, and eleven available pages.
+- Custom amount validation for zero, negative, fractional and oversized input, each allowed unit, and exact conversion behavior.
+- Advance and reset announcements in Dubai time, including a zero-escalation result.
+- Full admin case response and unavailable fallbacks for unsupported shapes.
+
+## T-306 — Limitations
+
+- Headline numbers are computed in the browser from the case and attention list endpoints, with supplemental case detail reads. A dedicated analytics endpoint is tracked as T-403. Each list is capped at ten pages of 100 items.
+- The clock controls are demo-only. Reset clears the clock offset. Existing escalation records persist.
+- Visual verification was unavailable because no browser was used. Docker, live API interactions, and the seeded time-advance scenario remain unverified.
+
+### MANUAL CHECKLIST
+
+1. Run `npm run demo:reset` with the local demo environment running.
+2. Log in as `admin@careloop.local` using the configured demo password and open `/admin`.
+3. Advance 25 hours. Confirm CL-1006 is MEDIUM with escalation at LEVEL_1 and the live message reports the simulated time and sweep count.
+4. Advance 47 more hours with the custom HOURS control, for 72 total. Confirm CL-1006 is HIGH and LEVEL_2.
+5. Select Reset clock, confirm in the dialog, and check the displayed offset returns to zero.
+6. Change a case state as an authorized staff member in a separate browser window or profile. Confirm the administrator counts change on the next refresh.
+7. Open an admin case from the table. Confirm the Read-only view notice and the absence of workflow action panels, escalation resolution, and contact-attempt forms. Assign an eligible owner on an open case and verify the new owner and timeline entry.
+
+### D-083 — Explanation = templates first, optional LLM, clinician approval (T-401)
 
 **Decision:** Explanation = templates first, optional LLM, clinician approval
 
 **Reason:** Safe, works offline, defensible
 
-### D-082 — Explanation output is template-only by default; an optional (T-401)
+### D-084 — Explanation output is template-only by default; an optional (T-401)
 
 **Decision:** Explanation output is template-only by default; an optional provider remains behind the interface
 
 **Reason:** Provides safe, deterministic behavior without requiring an external service
 
-### D-083 — Arabic explanations show an inline banner and footer (T-401)
+### D-085 — Arabic explanations show an inline banner and footer (T-401)
 
 **Decision:** Arabic explanations show an inline banner and footer note stating the text is not clinically reviewed
 
 **Reason:** Makes the translation limitation visible where patients read the explanation
 
-### D-084 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
+### D-086 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
 
 **Decision:** Generated explanation output always declares `clinicallyReviewed: false`; Arabic also carries an explicit not-clinically-reviewed translation note. Notification DTOs continue to omit that boolean.
 
@@ -1155,13 +1203,13 @@ T-401b API completed on `task/T-401b-explanation-api`: merged `main` before work
 
 *Next: T-401 complete; continue with T-402 UI approval integration and owner review.*
 
-### D-085 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
+### D-087 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
 
 **Decision:** Persisted explanation rows carry the canonical structured-input SHA-256 hash; current approvals are those matching the case's present structured draft
 
 **Reason:** Retains stale drafts as history while making draft edits invalidate approvals without mutating prior explanation rows
 
-### D-086 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
+### D-088 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
 
 **Decision:** Explanation history is indexed, not unique, by `(caseId, language, createdAt)`
 
@@ -1175,7 +1223,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-087 — Rate metrics restricted to cases created > 30 (T-403)
+### D-089 — Rate metrics restricted to cases created > 30 (T-403)
 
 **Decision:** Rate metrics restricted to cases created > 30 days ago or closed cases
 
@@ -1205,7 +1253,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-088 — Local Docker is the primary hosting path, decided (T-702)
+### D-090 — Local Docker is the primary hosting path, decided (T-702)
 
 **Decision:** Local Docker is the primary hosting path, decided on Day 18
 
@@ -1219,7 +1267,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-089 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
+### D-091 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
 
 **Decision:** Demo pathway is “Adult comprehensive screening, abnormal finding”
 
@@ -1241,13 +1289,13 @@ T-703a completed on `task/T-703a-demo-seed`; merged `main` before implementation
 
 *Next: Owner reviews the seeded workflow and demo-account map; clock advance remains a presentation-stage action.*
 
-### D-090 — T-703a adds demo patient accounts through the existing (T-703a)
+### D-092 — T-703a adds demo patient accounts through the existing (T-703a)
 
 **Decision:** T-703a adds demo patient accounts through the existing seed upsert helper because `POST /patients` is listed in docs/05 but has no mounted implementation
 
 **Reason:** Keeps the requested HTTP demo workflow on real endpoints while reusing the established account/patient upsert for the missing create-patient action; the API contract mismatch is recorded in docs/05
 
-### D-091 — `npm run demo:reset` may destructively reset only a (T-703a)
+### D-093 — `npm run demo:reset` may destructively reset only a (T-703a)
 
 **Decision:** `npm run demo:reset` may destructively reset only a non-production database when `ALLOW_DEMO_RESET=true`; local Compose enables the flag and the script prints the database name first
 

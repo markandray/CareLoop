@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import {
   AppointmentCursorPageSchema, ContactAttemptCursorPageSchema,
-  NotificationCursorPageSchema, ProviderStaffCursorPageSchema, type CaseDetailCoordinator,
+  NotificationCursorPageSchema,
 } from '@careloop/shared';
 import { CoordinatorCaseActions } from '../../../../components/CoordinatorCaseActions';
 import { TransitionActionPanel, loadTransitionPreview } from '../../../../components/TransitionActionPanel';
@@ -19,35 +19,13 @@ import { ShellLayout } from '../../../../components/ShellLayout';
 import { AttentionBadge, Button, Card, Spinner, StateBadge } from '../../../../components/ui';
 import { apiFetch } from '../../../../lib/api';
 import {
-  CoordinatorCaseSchema, coordinatorNow, eligibleOwners, loadCursorItems,
-  loadDemoClock, ownerLabel, taskProviderId,
+  CoordinatorCaseSchema, coordinatorNow, loadCursorItems, loadEligibleOwners,
+  loadDemoClock, ownerLabel,
 } from '../../../../lib/coordinator';
 import { formatEnumLabel, formatStaffDubaiDateTime, getDoctorCaseViewMode } from '../../../../lib/doctor-case';
 import { reviewErrorMessage } from '../../../../lib/doctor-review';
 import { formatDueTime } from '../../../../lib/doctor-worklist';
 import { RoleGuard, useSession } from '../../../../lib/session';
-
-async function loadEligibleOwners(data: CaseDetailCoordinator, signal?: AbortSignal) {
-  if (data.state === 'CLOSED') return [];
-  const staffAt = (provider: string) => loadCursorItems((query) => apiFetch(
-    `/api/v1/providers/${provider}/staff?${query}`,
-    { schema: ProviderStaffCursorPageSchema, cache: 'no-store', signal },
-  ));
-  const provider = taskProviderId(data);
-  const staff = await staffAt(provider);
-  const owner = data.owner;
-  if (owner.kind === 'USER' && !staff.some((person) => person.id === owner.userId)) {
-    // The DTO does not include a user's provider. Check their membership in the other case providers.
-    const candidates = new Set([data.originProvider.id, ...data.referrals.map((referral) => referral.toProvider.id)]);
-    candidates.delete(provider);
-    for (const candidate of candidates) {
-      const members = await staffAt(candidate);
-      if (members.some((person) => person.id === owner.userId)) return eligibleOwners(members, data.state);
-    }
-    return null;
-  }
-  return eligibleOwners(staff, data.state);
-}
 
 async function loadCase(id: string, signal?: AbortSignal) {
   const path = `/api/v1/cases/${encodeURIComponent(id)}`;

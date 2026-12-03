@@ -1,185 +1,125 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import {
-  type AttentionQueuePage,
-  type CaseCursorPage,
-  AttentionQueuePageSchema,
-  CaseCursorPageSchema,
-} from '@careloop/shared';
-import { apiFetch } from '../../lib/api';
-import { RoleGuard, useSession } from '../../lib/session';
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DemoClockDto } from '@careloop/shared';
+import { AdminClockPanel, loadAdminClock } from '../../components/AdminClockPanel';
 import { ShellLayout } from '../../components/ShellLayout';
-import {
-  Card,
-  AttentionBadge,
-  StateBadge,
-  Spinner,
-  EmptyState,
-  ErrorBanner,
-  Table,
-} from '../../components/ui';
+import { AttentionBadge, Card, EmptyState, ErrorBanner, Spinner, StateBadge, Table } from '../../components/ui';
+import { loadAdminDashboard } from '../../lib/admin-dashboard';
+import { formatEnumLabel, formatStaffDubaiDateTime } from '../../lib/doctor-case';
+import { ownerLabel } from '../../lib/coordinator';
+import { reviewErrorMessage } from '../../lib/doctor-review';
+import { RoleGuard } from '../../lib/session';
+
+function Counts({ title, counts, total }: { title: string; counts: Record<string, number>; total?: number }) {
+  return <Card title={title} headingLevel={2}>
+    <ul className="space-y-2 text-sm">
+      {Object.entries(counts).map(([label, count]) => <li key={label}>
+        <div className="flex justify-between gap-3">
+          <span>{label === 'UNKNOWN' ? 'Unknown' : formatEnumLabel(label)}</span>
+          <strong>{count}</strong>
+        </div>
+        {total !== undefined && <div aria-hidden="true" className="mt-1 h-2 rounded bg-slate-100">
+          <div className="h-full rounded bg-teal-700" style={{ width: `${total ? count / total * 100 : 0}%` }} />
+        </div>}
+      </li>)}
+    </ul>
+  </Card>;
+}
+
+function AdminAttentionTable({ rows }: { rows: Awaited<ReturnType<typeof loadAdminDashboard>>['topAttention'] }) {
+  return <section className="space-y-3">
+    <h2 className="text-lg font-semibold">Cases needing attention</h2>
+    <p className="text-sm">Operational workflow rule, not a clinical risk assessment.</p>
+    {rows.length ? <Table headers={['Case ID', 'State', 'Urgency', 'Owner', 'Due time (Asia/Dubai)', 'Attention', 'Escalation', 'Suggested action']}>
+      {rows.map((row) => <tr key={row.caseId}>
+        <td className="px-4 py-3"><Link className="font-semibold text-teal-900 underline"
+          href={`/admin/cases/${encodeURIComponent(row.caseId)}`}>{row.caseId}</Link></td>
+        <td className="px-4 py-3"><StateBadge state={row.state} /></td>
+        <td className="px-4 py-3">{row.urgency ? formatEnumLabel(row.urgency) : 'Unavailable'}</td>
+        <td className="px-4 py-3"><bdi>{row.owner ? ownerLabel(row.owner) : 'Unavailable'}</bdi></td>
+        <td className="px-4 py-3">
+          {row.dueAt ? <time dateTime={row.dueAt}>{formatStaffDubaiDateTime(row.dueAt)}</time> : 'No due date'}
+          {row.overdueBy > 0 && <span className="block font-semibold text-rose-800">Overdue</span>}
+        </td>
+        <td className="px-4 py-3"><AttentionBadge level={row.attentionLevel} score={row.score} /></td>
+        <td className="px-4 py-3">{row.escalationLevel}</td>
+        <td className="px-4 py-3">{row.suggestedAction}</td>
+      </tr>)}
+    </Table> : <EmptyState title="No open cases in the attention list" />}
+  </section>;
+}
 
 function AdminDashboard() {
-  const { user } = useSession();
-  const [attentionData, setAttentionData] = useState<AttentionQueuePage | null>(null);
-  const [casesData, setCasesData] = useState<CaseCursorPage | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [clock, setClock] = useState<DemoClockDto | null>(null);
+  const [clockError, setClockError] = useState<unknown>(null);
+  const [data, setData] = useState<Awaited<ReturnType<typeof loadAdminDashboard>> | null>(null);
+  const [error, setError] = useState('');
+  const request = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
-    const loadData = async () => {
-      try {
-        setLoading(true);
-        const [attentionRes, casesRes] = await Promise.all([
-          apiFetch<AttentionQueuePage>('/api/v1/attention/cases', {
-            method: 'GET',
-            schema: AttentionQueuePageSchema,
-          }),
-          apiFetch<CaseCursorPage>('/api/v1/cases', {
-            method: 'GET',
-            schema: CaseCursorPageSchema,
-          }),
-        ]);
-
-        if (isMounted) {
-          setAttentionData(attentionRes);
-          setCasesData(casesRes);
-          setError(null);
-        }
-      } catch (err: unknown) {
-        if (isMounted) {
-          setError(err instanceof Error ? err.message : 'Failed to load administrator data');
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    void loadData();
-    return () => {
-      isMounted = false;
-    };
+  const refresh = useCallback(async (supersede = true) => {
+    if (!supersede && request.current) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
+    await Promise.all([
+      loadAdminClock(signal).then((value) => {
+        if (signal.aborted) return;
+        setClock(value);
+        setClockError(null);
+      }).catch((failure: unknown) => {
+        if (signal.aborted) return;
+        setClock(null);
+        setClockError(failure);
+      }),
+      loadAdminDashboard(signal).then((value) => {
+        if (signal.aborted) return;
+        setData(value);
+        setError('');
+      }).catch((failure: unknown) => {
+        if (!signal.aborted) setError(reviewErrorMessage(failure));
+      }),
+    ]);
+    if (request.current === controller) request.current = null;
   }, []);
 
-  return (
-    <ShellLayout>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            System Administration & KPIs
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            System overview: platform-wide operational KPIs, attention queue, and audit logs.
-          </p>
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => void refresh(false), 30000);
+    return () => {
+      clearInterval(timer);
+      request.current?.abort();
+    };
+  }, [refresh]);
+
+  const summary = data?.summary;
+  return <ShellLayout>
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold tracking-tight">Administration</h1>
+      <AdminClockPanel clock={clock} readError={clockError} refresh={refresh} />
+      {error && <ErrorBanner message={error} />}
+      {!data && !error && <Spinner label="Loading admin metrics" />}
+      {data && summary && <>
+        <p className="text-sm">Updated <time dateTime={data.updatedAt}>{formatStaffDubaiDateTime(data.updatedAt)} (Asia/Dubai)</time></p>
+        {data.casesCapped && <p>Showing the first 1000 cases</p>}
+        {data.attentionCapped && <p>Showing the first 1000 cases from the attention list</p>}
+        {data.incomplete && <p>Some case details could not load. Urgent counts may be incomplete.</p>}
+        <Counts title="Case totals" counts={{ Total: summary.total, Open: summary.open, Closed: summary.closed,
+          'Urgent open': summary.urgent, 'Unassigned open': summary.unassigned }} />
+        <div className="grid gap-4 md:grid-cols-2">
+          <Counts title="Workflow states" counts={summary.states} total={summary.total} />
+          <Counts title="Closed by reason" counts={summary.closureReasons} />
+          <Counts title="Open by attention level" counts={summary.attentionLevels} />
+          <Counts title="Open by escalation level" counts={summary.escalationLevels} />
         </div>
-
-        {error && <ErrorBanner message={error} />}
-
-        {/* Identity & Statistics */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card title="Administrator Identity">
-            <dl className="space-y-2 text-xs">
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Name:</dt>
-                <dd className="font-semibold text-slate-800"><bdi>{user?.name}</bdi></dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Email:</dt>
-                <dd className="font-semibold text-slate-800">{user?.email}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Role:</dt>
-                <dd className="font-semibold text-slate-800">{user?.role}</dd>
-              </div>
-            </dl>
-          </Card>
-
-          <Card title="System-wide Total Cases">
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold tracking-tight text-teal-800">
-                {loading ? '...' : (casesData?.items.length ?? 0)}
-              </span>
-              <span className="text-xs text-slate-500">active & closed</span>
-            </div>
-            <p className="mt-2 text-xs text-slate-500">
-              Live from <code className="bg-slate-100 rounded ps-1 pe-1 py-0.5">/api/v1/cases</code>
-            </p>
-          </Card>
-
-          <Card title="System Attention Queue">
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold tracking-tight text-amber-700">
-                {loading ? '...' : (attentionData?.items.length ?? 0)}
-              </span>
-              <span className="text-xs text-slate-500">flagged items</span>
-            </div>
-            <p className="mt-2 text-xs text-slate-500">
-              Live from <code className="bg-slate-100 rounded ps-1 pe-1 py-0.5">/api/v1/attention/cases</code>
-            </p>
-          </Card>
-        </div>
-
-        {/* System Attention Items */}
-        <div>
-          <h2 className="text-base font-semibold text-slate-900 mb-3">
-            System Attention Items
-          </h2>
-
-          {loading ? (
-            <div className="flex justify-center py-12 bg-white rounded-xl border border-slate-200">
-              <Spinner label="Loading admin metrics..." />
-            </div>
-          ) : attentionData && attentionData.items.length > 0 ? (
-            <Table
-              headers={[
-                'Case ID',
-                'Attention Level',
-                'Workflow State',
-                'Escalation Level',
-                'Recommended Action',
-              ]}
-            >
-              {attentionData.items.map((item) => (
-                <tr key={item.caseId} className="hover:bg-slate-50 transition-colors">
-                  <td className="ps-4 pe-4 py-3 font-semibold text-slate-900">
-                    <bdi>{item.caseId}</bdi>
-                  </td>
-                  <td className="ps-4 pe-4 py-3">
-                    <AttentionBadge level={item.attentionLevel} score={item.score} />
-                  </td>
-                  <td className="ps-4 pe-4 py-3">
-                    <StateBadge state={item.state} />
-                  </td>
-                  <td className="ps-4 pe-4 py-3 text-xs text-slate-600">
-                    {item.escalationLevel}
-                  </td>
-                  <td className="ps-4 pe-4 py-3 text-xs text-slate-700 max-w-xs truncate">
-                    {item.suggestedAction}
-                  </td>
-                </tr>
-              ))}
-            </Table>
-          ) : (
-            <EmptyState
-              title="System healthy"
-              description="No cases require urgent administrative attention across all providers."
-            />
-          )}
-        </div>
-      </div>
-    </ShellLayout>
-  );
+        <AdminAttentionTable rows={data.topAttention} />
+      </>}
+    </div>
+  </ShellLayout>;
 }
 
 export default function AdminPage() {
-  return (
-    <RoleGuard allowedRole="ADMIN">
-      <AdminDashboard />
-    </RoleGuard>
-  );
+  return <RoleGuard allowedRole="ADMIN"><AdminDashboard /></RoleGuard>;
 }
-

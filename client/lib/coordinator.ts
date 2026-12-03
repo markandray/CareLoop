@@ -1,6 +1,6 @@
 import {
   CaseDetailCoordinatorSchema, ContactAttemptRequestSchema, DemoClockDtoSchema,
-  ReferralPacketSchema, type AttentionQueuePage, type CaseDetailCoordinator,
+  ProviderStaffCursorPageSchema, ReferralPacketSchema, type AttentionQueuePage, type CaseDetailCoordinator,
   type CaseOwner, type CaseState, type DemoClockDto, type EscalationLevel,
   type ProviderStaffDto,
 } from '@careloop/shared';
@@ -57,7 +57,9 @@ export function eligibleOwners(staff: readonly ProviderStaffDto[], state: CaseSt
   return staff.filter((person) => person.role === role);
 }
 
-export function taskProviderId(data: CaseDetailCoordinator): string {
+type OwnerContext = Pick<CaseDetailCoordinator, 'state' | 'owner' | 'referrals' | 'originProvider'>;
+
+export function taskProviderId(data: OwnerContext): string {
   if (data.owner.kind === 'QUEUE') return data.owner.providerId;
   const referral = data.referrals.find((item) => item.status !== 'SUPERSEDED');
   if (referral && (['REFERRAL_ACCEPTED', 'APPOINTMENT_SCHEDULED', 'CARE_STARTED'].includes(data.state)
@@ -91,4 +93,26 @@ export async function loadCursorItems<T>(
     cursor = page.nextCursor;
   } while (cursor);
   return items;
+}
+
+export async function loadEligibleOwners(data: OwnerContext, signal?: AbortSignal) {
+  if (data.state === 'CLOSED') return [];
+  const staffAt = (provider: string) => loadCursorItems((query) => apiFetch(
+    `/api/v1/providers/${provider}/staff?${query}`,
+    { schema: ProviderStaffCursorPageSchema, cache: 'no-store', signal },
+  ));
+  const provider = taskProviderId(data);
+  const staff = await staffAt(provider);
+  const owner = data.owner;
+  if (owner.kind === 'USER' && !staff.some((person) => person.id === owner.userId)) {
+    // The DTO does not include a user's provider. Check their membership in the other case providers.
+    const candidates = new Set([data.originProvider.id, ...data.referrals.map((referral) => referral.toProvider.id)]);
+    candidates.delete(provider);
+    for (const candidate of candidates) {
+      const members = await staffAt(candidate);
+      if (members.some((person) => person.id === owner.userId)) return eligibleOwners(members, data.state);
+    }
+    return null;
+  }
+  return eligibleOwners(staff, data.state);
 }
