@@ -1013,25 +1013,77 @@ curl -i -b admin-cookies.txt -X POST http://localhost:4000/api/v1/demo/clock/adv
   -H 'Content-Type: application/json' -d '{"amount":47,"unit":"HOURS"}'
 ```
 
-### D-076 — Explanation = templates first, optional LLM, clinician approval (T-401)
+## T-304b — Progress
+
+**2026-12-02** — Codex
+
+1. Added a staff transition panel with server eligibility, blocker text, per-transition forms and shared-schema request validation.
+2. Added bidirectional Dubai time conversion and date validation using the demo clock when enabled.
+3. Added the English provider directory picker and reused the T-304a provider staff picker for owner assignment.
+4. Added referral rejection and appointment attendance forms gated by the role, provider, case state and record status.
+5. Shared the T-304a resolution form with the doctor views for levels 1–3.
+6. Mounted workflow actions on both staff case pages and receiving-provider packets. Doctor review stays in its dedicated NEW panel. The server preview issues below prevent certifying the full demo.
+7. Staff case writes refresh the case, attention, events and transitions. Feedback announces the action and available state, owner and due date. Conflicts trigger a refresh.
+8. Added pure tests for every configured key, evidence allowlisting, Dubai time, attendance and action visibility. CSS class and locale parity checks ran in the same suite.
+9. Single runs returned `npm run lint` 0, `npm test` 0 (392 tests in 22 files), and `npx tsc --noEmit -p client` 2 (TS2345, form key widened to string in the submit handler). The key is now captured in a typed local. The one-run constraint leaves the correction unverified by the full TypeScript command.
+
+The existing task branch started at the same commit as `main` (`1106b7c`). `git merge main` and staging both returned 128. The Git directory rejected writes to `ORIG_HEAD.lock` and `index.lock`. Changes are in the working tree.
+
+Ready for owner verification of the client changes. Run `npm run lint`, `npm test`, and `npx tsc --noEmit -p client` serially, then use the checklist below.
+
+### D-076 — Eligibility (T-304b)
+
+The form opens only for a configured key allowed by the server preview and matching the loaded state and role. The mutation still checks authorization, consent and evidence. The current referral ID comes from the scoped case view and is sent only for acceptance. Closure sign-off and other workflow facts are server-derived.
+
+### D-077 — Packet refresh (T-304b)
+
+A receiving-provider packet omits workflow state, owner, due date and escalation level. The scoped staff case list supplies these fields. The attention and events endpoints refresh the packet's operational context and timeline, with the timeline displaying event types and times.
+
+### D-078 — Appointment times (T-304b)
+
+Staff inputs show Dubai wall time, and the transition receives UTC. Scheduling and follow-up validate against the current demo time when enabled, with a local clock fallback. Start care also applies the shared workflow's 180-day follow-up limit.
+
+## T-304b — Tests
+
+- Every workflow key beyond intake and review has a form. Each payload passes its evidence schema and the discriminated request schema and drops derived inputs.
+- Blank optional fields, missing delay reasons, stale expected state and future time boundaries.
+- Dubai conversion at midnight, year rollover and leap day, plus malformed wall times.
+- Attendance payloads for both outcomes, including strict field handling and mandatory missed delay reason.
+- Transition, rejection, attendance and escalation visibility for allowed and disallowed roles, providers and statuses.
+
+## T-304b — Limitations
+
+Visual verification was not possible because no browser was used. Docker and live API integration were not run.
+
+Server source inspection found preview issues that need owner verification. Closure previews send the string `Preview` as the optional UUID `closureProposalId`, which cannot validate and may also cause the preview query to fail before it returns any rows. Start-care previews use a fixed 2030 follow-up, outside the allowed 180-day window on the current demo timeline. Create and reassign referral previews evaluate consent against a placeholder provider ID. Overdue reassignment previews advertise a required delay reason but do not supply a sample delay reason to the evaluator. These can prevent otherwise eligible actions from rendering, including the requested end-to-end journey. The server and shared contracts were outside the task scope.
+
+### MANUAL CHECKLIST
+
+1. Start from the seeded demo. As `coordinator.hospital@careloop.local`, open CL-1006. Accept the referral, then schedule an appointment with a future Dubai date and a location. Verify the owner and deadline after each action. Mark the appointment attended. As `doctor.hospital@careloop.local`, start care with a plan, then close with COMPLETED_CARE using a documented reason and a completion summary. Check the case state, owner, due date, timeline and announcements after each write. If Start care or the doctor preview fails, record the server preview result described above.
+2. On a pending cross-provider referral such as CL-1006 before acceptance in a separate seeded run, sign in as its receiving doctor or coordinator and reject it with a reason. Confirm the state stays REFERRAL_PENDING and the case returns to the sending coordinator queue. CL-1007 is seeded with a rejection already recorded. Open CL-1007 as `coordinator.screening@careloop.local`, confirm the prior rejection, and attempt reassignment to a different provider with the required consent. Verify the prior referral is superseded if the preview permits submission. If the UI reports a consent or delay reason blocker with the valid prerequisite in place, capture the preview response.
+3. In an independent scheduled-appointment run, sign in as the receiving coordinator and open Reschedule appointment. Verify a delay reason is required. Enter a future Dubai time and location, submit and check the new row, the previous appointment status and the delay event. Repeat from a MISSED appointment recorded with a delay reason and optional note.
+4. Start a fresh CL-1006 run. Use the admin demo clock to advance 25 hours, then 47 more hours without clearing the first escalation. As the screening doctor, open the LEVEL_2 case, enter a 10–500 character action plan and choose a delay reason. Verify the level clears, the due date resets, and the timeline records the resolution and delay reason. Check the coordinator has no Level 2 resolution form.
+5. Open cases out of order and check the blocker text. Try referral creation before result-update dispatch, acceptance after rejection, and Start care before attendance. Open the same available action in two sessions, complete it in one, then submit the stale form in the other. Verify the case-changed announcement and refresh. Verify the doctor has no scheduling or attendance control and the sending provider has no rejection control on a cross-provider referral.
+
+### D-079 — Explanation = templates first, optional LLM, clinician approval (T-401)
 
 **Decision:** Explanation = templates first, optional LLM, clinician approval
 
 **Reason:** Safe, works offline, defensible
 
-### D-077 — Explanation output is template-only by default; an optional (T-401)
+### D-080 — Explanation output is template-only by default; an optional (T-401)
 
 **Decision:** Explanation output is template-only by default; an optional provider remains behind the interface
 
 **Reason:** Provides safe, deterministic behavior without requiring an external service
 
-### D-078 — Arabic explanations show an inline banner and footer (T-401)
+### D-081 — Arabic explanations show an inline banner and footer (T-401)
 
 **Decision:** Arabic explanations show an inline banner and footer note stating the text is not clinically reviewed
 
 **Reason:** Makes the translation limitation visible where patients read the explanation
 
-### D-079 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
+### D-082 — Generated explanation output always declares `clinicallyReviewed: false`; Arabic (T-401)
 
 **Decision:** Generated explanation output always declares `clinicallyReviewed: false`; Arabic also carries an explicit not-clinically-reviewed translation note. Notification DTOs continue to omit that boolean.
 
@@ -1069,13 +1121,13 @@ T-401b API completed on `task/T-401b-explanation-api`: merged `main` before work
 
 *Next: T-401 complete; continue with T-402 UI approval integration and owner review.*
 
-### D-080 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
+### D-083 — Persisted explanation rows carry the canonical structured-input SHA-256 (T-401b)
 
 **Decision:** Persisted explanation rows carry the canonical structured-input SHA-256 hash; current approvals are those matching the case's present structured draft
 
 **Reason:** Retains stale drafts as history while making draft edits invalidate approvals without mutating prior explanation rows
 
-### D-081 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
+### D-084 — Explanation history is indexed, not unique, by `(caseId, (T-401b)
 
 **Decision:** Explanation history is indexed, not unique, by `(caseId, language, createdAt)`
 
@@ -1089,7 +1141,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-082 — Rate metrics restricted to cases created > 30 (T-403)
+### D-085 — Rate metrics restricted to cases created > 30 (T-403)
 
 **Decision:** Rate metrics restricted to cases created > 30 days ago or closed cases
 
@@ -1119,7 +1171,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-083 — Local Docker is the primary hosting path, decided (T-702)
+### D-086 — Local Docker is the primary hosting path, decided (T-702)
 
 **Decision:** Local Docker is the primary hosting path, decided on Day 18
 
@@ -1133,7 +1185,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-084 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
+### D-087 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
 
 **Decision:** Demo pathway is “Adult comprehensive screening, abnormal finding”
 
@@ -1155,13 +1207,13 @@ T-703a completed on `task/T-703a-demo-seed`; merged `main` before implementation
 
 *Next: Owner reviews the seeded workflow and demo-account map; clock advance remains a presentation-stage action.*
 
-### D-085 — T-703a adds demo patient accounts through the existing (T-703a)
+### D-088 — T-703a adds demo patient accounts through the existing (T-703a)
 
 **Decision:** T-703a adds demo patient accounts through the existing seed upsert helper because `POST /patients` is listed in docs/05 but has no mounted implementation
 
 **Reason:** Keeps the requested HTTP demo workflow on real endpoints while reusing the established account/patient upsert for the missing create-patient action; the API contract mismatch is recorded in docs/05
 
-### D-086 — `npm run demo:reset` may destructively reset only a (T-703a)
+### D-089 — `npm run demo:reset` may destructively reset only a (T-703a)
 
 **Decision:** `npm run demo:reset` may destructively reset only a non-production database when `ALLOW_DEMO_RESET=true`; local Compose enables the flag and the script prints the database name first
 

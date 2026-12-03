@@ -1,31 +1,33 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ReferralPacketView } from '../../../../components/ReferralPacketView';
 import { DoctorReview } from '../../../../components/DoctorReview';
-import { DoctorTransitions, type TransitionPreview } from '../../../../components/DoctorTransitions';
+import type { TransitionPreview } from '../../../../components/DoctorTransitions';
+import { TransitionActionPanel, loadTransitionPreview, workflowCasePath } from '../../../../components/TransitionActionPanel';
+import { RejectReferralForm } from '../../../../components/ReferralAppointmentActions';
+import { ResolveEscalationForm } from '../../../../components/ResolveEscalationForm';
+import { mayRejectReferral, mayResolveEscalation } from '../../../../lib/workflow-actions';
+import { describeWorkflowSummary, loadPacketWorkflow, loadWorkflowAttention, loadWorkflowEvents } from '../../../../lib/workflow-data';
+import { useWorkflowAction } from '../../../../lib/use-workflow-action';
 import { reviewErrorMessage } from '../../../../lib/doctor-review';
 import { ExplanationView } from '../../../../components/ExplanationView';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { z } from 'zod';
 import {
-  AttentionResponseSchema,
-  AvailableTransitionsResponseSchema,
   CaseDetailDoctorSchema,
-  CaseEventStaffCursorPageSchema,
   EvidenceCursorPageSchema,
   ReferralPacketSchema,
   type AttentionResponse,
   type CaseEventDtoStaff,
-  type CaseEventStaffCursorPage,
   type EvidenceCursorPage,
   type EvidenceDto,
 } from '@careloop/shared';
 import { apiFetch } from '../../../../lib/api';
-import { RoleGuard } from '../../../../lib/session';
+import { RoleGuard, useSession } from '../../../../lib/session';
 import { ShellLayout } from '../../../../components/ShellLayout';
-import { AttentionBadge, Card, EmptyState, ErrorBanner, Spinner, StateBadge } from '../../../../components/ui';
+import { AttentionBadge, Button, Card, EmptyState, ErrorBanner, Spinner, StateBadge } from '../../../../components/ui';
 import { formatDueTime } from '../../../../lib/doctor-worklist';
 import {
   SECTION_UNAVAILABLE_MESSAGE,
@@ -47,36 +49,10 @@ function loadDoctorCase(caseId: string) {
   return apiFetch<DoctorCaseResponse>(`/api/v1/cases/${encodeURIComponent(caseId)}`, { schema: DoctorCaseResponseSchema, cache: 'no-store' });
 }
 
-async function loadTransitionPreview(caseId: string): Promise<TransitionPreview> {
-  try {
-    const items = await apiFetch(`/api/v1/cases/${encodeURIComponent(caseId)}/available-transitions`,
-      { schema: AvailableTransitionsResponseSchema, cache: 'no-store' });
-    return { status: 'ready', items };
-  } catch (error) {
-    return { status: 'error', error };
-  }
-}
-
 type SectionState<T> =
   | { status: 'loading'; data: T }
   | { status: 'ready'; data: T }
   | { status: 'error'; data: T };
-
-async function loadStaffEvents(caseId: string): Promise<CaseEventDtoStaff[]> {
-  const events: CaseEventDtoStaff[] = [];
-  let cursor: string | null = null;
-  do {
-    const query = new URLSearchParams({ limit: '100' });
-    if (cursor) query.set('cursor', cursor);
-    const page: CaseEventStaffCursorPage = await apiFetch(
-      `/api/v1/cases/${encodeURIComponent(caseId)}/events?${query}`,
-      { method: 'GET', schema: CaseEventStaffCursorPageSchema },
-    );
-    events.push(...page.items);
-    cursor = page.nextCursor;
-  } while (cursor);
-  return events;
-}
 
 async function loadCaseEvidence(caseId: string): Promise<EvidenceDto[]> {
   const evidence: EvidenceDto[] = [];
@@ -137,97 +113,58 @@ function DoctorCaseDetail({ id }: { id: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<TransitionPreview>({ status: 'loading' });
-  const [busy, setBusy] = useState(false);
-  const [needsReload, setNeedsReload] = useState(false);
-  const [feedback, setFeedback] = useState('');
-  const submitting = useRef(false);
+  const { user } = useSession();
+  const [packetWorkflow, setPacketWorkflow] = useState<Awaited<ReturnType<typeof loadPacketWorkflow>> | null>(null);
 
-  async function refresh() {
+  const refresh = React.useCallback(async () => {
+    const path = workflowCasePath(id);
     const [nextCase, nextPreview] = await Promise.all([loadDoctorCase(id), loadTransitionPreview(id)]);
+    if (nextCase.view === 'REFERRAL_PACKET') {
+      const workflow = await loadPacketWorkflow(nextCase);
+      setPacketWorkflow(workflow);
+      setCaseResponse(nextCase);
+      setPreview(nextPreview);
+      return workflow.summary ? describeWorkflowSummary(workflow.summary) : undefined;
+    }
+
+    const [attention, events, evidence] = await Promise.all([
+      loadWorkflowAttention(path).catch(() => null),
+      loadWorkflowEvents(path).catch(() => null),
+      loadCaseEvidence(id).catch(() => null),
+    ]);
+    setAttentionState(attention ? { status: 'ready', data: attention } : { status: 'error', data: null });
+    setNow(attention?.updatedAt ?? null);
+    setEventsState(events ? { status: 'ready', data: events } : { status: 'error', data: [] });
+    setEvidenceState(evidence ? { status: 'ready', data: evidence } : { status: 'error', data: [] });
     setCaseResponse(nextCase);
     setPreview(nextPreview);
-    setNeedsReload(false);
-  }
-
-  async function runReviewAction(request: () => Promise<unknown>, success: string) {
-    if (submitting.current) return;
-    submitting.current = true;
-    setBusy(true);
-    setFeedback('');
-    let saved = false;
-    try {
-      await request();
-      saved = true;
-      await refresh();
-      setFeedback(success);
-    } catch (error) {
-      if (saved) setNeedsReload(true);
-      setFeedback(saved && success
-        ? `${success} The case could not reload. Select Reload case to continue.`
-        : reviewErrorMessage(error));
-    } finally {
-      submitting.current = false;
-      setBusy(false);
-    }
-  }
-
-  useEffect(() => {
-    let active = true;
-    void Promise.all([loadDoctorCase(id), loadTransitionPreview(id)])
-      .then(([data, transitions]) => {
-        if (!active) return;
-        setCaseResponse(data);
-        setPreview(transitions);
-      })
-      .catch((loadError: unknown) => { if (active) setError(reviewErrorMessage(loadError)); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    return describeWorkflowSummary(nextCase);
   }, [id]);
 
+  const action = useWorkflowAction(async () => {
+    try {
+      const summary = await refresh();
+      setError(null);
+      return summary;
+    } catch (error) {
+      setError(reviewErrorMessage(error));
+      throw error;
+    }
+  });
+
   useEffect(() => {
-    if (caseResponse?.view !== 'FULL') return;
     let active = true;
-
-    const loadAttention = async () => {
-      try {
-        const attentionData = await apiFetch<AttentionResponse>(
-          `/api/v1/cases/${encodeURIComponent(id)}/attention`,
-          { method: 'GET', schema: AttentionResponseSchema },
-        );
-        if (active) {
-          setAttentionState({ status: 'ready', data: attentionData });
-          setNow(attentionData.updatedAt);
-        }
-      } catch {
-        if (active) setAttentionState({ status: 'error', data: null });
-      }
-    };
-
-    const loadEvents = async () => {
-      try {
-        const eventItems = await loadStaffEvents(id);
-        if (active) setEventsState({ status: 'ready', data: eventItems });
-      } catch {
-        if (active) setEventsState({ status: 'error', data: [] });
-      }
-    };
-
-    const loadEvidence = async () => {
-      try {
-        const evidenceItems = await loadCaseEvidence(id);
-        if (active) setEvidenceState({ status: 'ready', data: evidenceItems });
-      } catch {
-        if (active) setEvidenceState({ status: 'error', data: [] });
-      }
-    };
-
-    void Promise.allSettled([
-      loadAttention(),
-      loadEvents(),
-      loadEvidence(),
-    ]);
+    // The case detail is keyed by case ID. Ignore initial load errors after navigation.
+    void refresh()
+      .catch((failure: unknown) => { if (active) setError(reviewErrorMessage(failure)); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [id, caseResponse]);
+  }, [refresh]);
+
+  const feedback = <>
+    <p role="status" aria-live="polite" aria-atomic="true" className="text-sm font-medium text-slate-800">{action.feedback}</p>
+    {action.stale && <Button type="button" variant="outline" disabled={action.pending} onClick={() => void action.retry()}>Reload case</Button>}
+  </>;
 
   if (loading) {
     return (
@@ -241,6 +178,7 @@ function DoctorCaseDetail({ id }: { id: string }) {
   if (error || !caseResponse) {
     return (
       <ShellLayout>
+        {feedback}
         <ErrorBanner
           title="Case unavailable"
           message={error ?? 'We could not load this case.'}
@@ -253,10 +191,16 @@ function DoctorCaseDetail({ id }: { id: string }) {
   }
 
   if (caseResponse.view === 'REFERRAL_PACKET') {
-    return <ReferralPacketView packet={caseResponse} preview={preview} />;
+    return packetWorkflow && <ReferralPacketView packet={caseResponse} preview={preview} workflow={packetWorkflow}
+      role="DOCTOR" providerId={user?.providerId ?? null} busy={action.busy} runAction={action.runAction} feedback={feedback} />;
   }
 
   const detail = caseResponse;
+  const currentReferral = detail.referrals.find((referral) => referral.status !== 'SUPERSEDED');
+  const context = currentReferral && {
+    role: 'DOCTOR' as const, actorProviderId: user?.providerId ?? null,
+    receivingProviderId: currentReferral.toProvider.id, state: detail.state, referralStatus: currentReferral.status,
+  };
   const owner = detail.owner.kind === 'USER'
     ? detail.owner.name
     : detail.owner.kind === 'QUEUE'
@@ -311,10 +255,10 @@ function DoctorCaseDetail({ id }: { id: string }) {
             key={detail.reviewDraft.draftHash}
             detail={detail}
             transition={preview.status === 'ready' ? preview.items.find((item) => item.transitionKey === 'REVIEW_CASE') : undefined}
-            busy={busy}
-            needsReload={needsReload}
-            onReload={() => void runReviewAction(async () => {}, 'Case reloaded.')}
-            runAction={runReviewAction}
+            busy={action.busy}
+            needsReload={action.stale}
+            onReload={() => void action.retry()}
+            runAction={async (request, success) => { await action.runAction(request, success); }}
           />
         ) : detail.state === 'CLINICIAN_REVIEWED' && (
           <Card title="Reviewed" headingLevel={2}>
@@ -325,8 +269,15 @@ function DoctorCaseDetail({ id }: { id: string }) {
             </p>
           </Card>
         )}
-        <div role="status" className="text-sm font-medium text-slate-800">{feedback}</div>
-        <DoctorTransitions preview={preview} />
+        {feedback}
+        {detail.state !== 'NEW' && <TransitionActionPanel caseId={id} caseState={detail.state} role="DOCTOR" preview={preview}
+          referralId={currentReferral?.id} busy={action.busy} runAction={action.runAction} />}
+        {mayResolveEscalation('DOCTOR', detail.state, detail.escalationLevel) &&
+          <Card title={`Escalation · ${formatEnumLabel(detail.escalationLevel)}`} headingLevel={2}>
+            {attentionState.data ?
+              <ResolveEscalationForm caseId={id} needsDelayReason={attentionState.data.overdueBy > 0} busy={action.busy} runAction={action.runAction} />
+              : <p>Refresh the attention details before resolving this escalation.</p>}
+          </Card>}
 
         <Card
           title="Operational attention"
@@ -377,6 +328,8 @@ function DoctorCaseDetail({ id }: { id: string }) {
                     </p>
                     {referral.reason && <p className="mt-1 text-sm text-slate-600">{referral.reason}</p>}
                     {referral.rejectionReason && <p className="mt-1 text-sm text-rose-800">Reason: {referral.rejectionReason}</p>}
+                    {referral.id === currentReferral?.id && context && mayRejectReferral(context) &&
+                      <RejectReferralForm id={referral.id} busy={action.busy} runAction={action.runAction} />}
                   </li>
                 ))}
               </ul>

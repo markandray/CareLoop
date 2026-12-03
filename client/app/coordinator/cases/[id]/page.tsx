@@ -4,11 +4,15 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AttentionResponseSchema, AvailableTransitionsResponseSchema, ContactAttemptCursorPageSchema,
+  AppointmentCursorPageSchema, ContactAttemptCursorPageSchema,
   NotificationCursorPageSchema, ProviderStaffCursorPageSchema, type CaseDetailCoordinator,
 } from '@careloop/shared';
 import { CoordinatorCaseActions } from '../../../../components/CoordinatorCaseActions';
-import { DoctorTransitions, type TransitionPreview } from '../../../../components/DoctorTransitions';
+import { TransitionActionPanel, loadTransitionPreview } from '../../../../components/TransitionActionPanel';
+import { AttendanceForm, RejectReferralForm } from '../../../../components/ReferralAppointmentActions';
+import { mayRecordAttendance, mayRejectReferral } from '../../../../lib/workflow-actions';
+import { describeWorkflowSummary, loadPacketWorkflow, loadWorkflowAttention, loadWorkflowEvents } from '../../../../lib/workflow-data';
+import { useWorkflowAction } from '../../../../lib/use-workflow-action';
 import { ExplanationView } from '../../../../components/ExplanationView';
 import { ReferralPacketView } from '../../../../components/ReferralPacketView';
 import { ShellLayout } from '../../../../components/ShellLayout';
@@ -21,7 +25,7 @@ import {
 import { formatEnumLabel, formatStaffDubaiDateTime, getDoctorCaseViewMode } from '../../../../lib/doctor-case';
 import { reviewErrorMessage } from '../../../../lib/doctor-review';
 import { formatDueTime } from '../../../../lib/doctor-worklist';
-import { RoleGuard } from '../../../../lib/session';
+import { RoleGuard, useSession } from '../../../../lib/session';
 
 async function loadEligibleOwners(data: CaseDetailCoordinator, signal?: AbortSignal) {
   if (data.state === 'CLOSED') return [];
@@ -49,18 +53,21 @@ async function loadCase(id: string, signal?: AbortSignal) {
   const path = `/api/v1/cases/${encodeURIComponent(id)}`;
   const options = { cache: 'no-store', signal } as const;
   const data = await apiFetch(path, { schema: CoordinatorCaseSchema, ...options });
-  const previewPromise: Promise<TransitionPreview> = apiFetch(`${path}/available-transitions`, {
-    schema: AvailableTransitionsResponseSchema, ...options,
-  }).then((items) => ({ status: 'ready', items } as const))
-    .catch((error: unknown) => ({ status: 'error', error } as const));
-
+  const previewPromise = loadTransitionPreview(id, signal);
   if (getDoctorCaseViewMode(data) === 'REFERRAL_PACKET' && data.view === 'REFERRAL_PACKET') {
-    return { view: 'REFERRAL_PACKET', packet: data, preview: await previewPromise } as const;
+    const [preview, workflow] = await Promise.all([previewPromise, loadPacketWorkflow(data, signal)]);
+    return { view: 'REFERRAL_PACKET', packet: data, preview, workflow } as const;
   }
   if (data.view !== 'FULL') throw new Error('Unexpected case view');
 
-  const [attention, attempts, notifications, staff, clock, preview] = await Promise.all([
-    apiFetch(`${path}/attention`, { schema: AttentionResponseSchema, ...options }).catch(() => null),
+  const currentReferral = data.referrals.find((referral) => referral.status !== 'SUPERSEDED');
+  const appointmentIds = (data.state === 'APPOINTMENT_SCHEDULED' && currentReferral?.status === 'ACCEPTED')
+    ? loadCursorItems((query) => apiFetch(`/api/v1/referrals/${currentReferral.id}/appointments?${query}`, {
+      schema: AppointmentCursorPageSchema, ...options,
+    })).then((items) => new Set(items.map((item) => item.id))).catch(() => null)
+    : Promise.resolve(null);
+  const [attention, attempts, notifications, staff, clock, preview, events, currentAppointmentIds] = await Promise.all([
+    loadWorkflowAttention(path, signal).catch(() => null),
     loadCursorItems((query) => apiFetch(`${path}/contact-attempts?${query}`, {
       schema: ContactAttemptCursorPageSchema, ...options,
     })).catch(() => null),
@@ -70,8 +77,10 @@ async function loadCase(id: string, signal?: AbortSignal) {
     loadEligibleOwners(data, signal).catch(() => null),
     loadDemoClock(signal),
     previewPromise,
+    loadWorkflowEvents(path, signal).catch(() => null),
+    appointmentIds,
   ]);
-  return { view: 'FULL', data, attention, attempts, notifications, staff, preview,
+  return { view: 'FULL', data, attention, attempts, notifications, staff, preview, events, currentAppointmentIds,
     now: coordinatorNow(clock, attention?.updatedAt ?? new Date(performance.timeOrigin + performance.now()).toISOString()) } as const;
 }
 
@@ -80,12 +89,25 @@ function StaffTime({ value }: { value: string }) {
 }
 
 function CoordinatorCaseDetail({ id }: { id: string }) {
+  const { user } = useSession();
   const [details, setDetails] = useState<Awaited<ReturnType<typeof loadCase>> | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const reload = useCallback(async () => {
-    setDetails(await loadCase(id));
+    try {
+      const result = await loadCase(id);
+      setDetails(result);
+      setError('');
+      const summary = result.view === 'FULL' ? result.data : result.workflow.summary;
+      return summary ? describeWorkflowSummary(summary) : undefined;
+    } catch (error) {
+      setDetails(null);
+      setError(reviewErrorMessage(error));
+      throw error;
+    }
   }, [id]);
+
+  const action = useWorkflowAction(reload);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -97,15 +119,27 @@ function CoordinatorCaseDetail({ id }: { id: string }) {
     return () => controller.abort();
   }, [id, retry]);
 
+  const feedback = <>
+    <p role="status" aria-live="polite" aria-atomic="true" className="text-sm font-medium text-slate-800">{action.feedback}</p>
+    {action.stale && <Button type="button" variant="outline" disabled={action.pending} onClick={() => void action.retry()}>Reload case</Button>}
+  </>;
+  const providerId = user?.providerId ?? null;
   if (details?.view === 'REFERRAL_PACKET') {
-    return <ReferralPacketView packet={details.packet} preview={details.preview} backHref="/coordinator" />;
+    return <ReferralPacketView packet={details.packet} preview={details.preview} workflow={details.workflow} backHref="/coordinator"
+      role="COORDINATOR" providerId={providerId} busy={action.busy} runAction={action.runAction} feedback={feedback} />;
   }
 
+  const currentReferral = details?.data.referrals.find((referral) => referral.status !== 'SUPERSEDED');
+  const context = details && currentReferral && {
+    role: 'COORDINATOR' as const, actorProviderId: providerId, receivingProviderId: currentReferral.toProvider.id,
+    state: details.data.state, referralStatus: currentReferral.status,
+  };
   const due = details ? formatDueTime(details.data, details.now) : null;
   return (
     <ShellLayout>
       <div className="space-y-5 [overflow-wrap:anywhere]">
         <Link href="/coordinator" className="text-sm font-medium text-teal-900 underline">Back to queue</Link>
+        {feedback}
         {!details && (error ? (
           <Card title="Case unavailable" headingLevel={2}>
             <p role="status">{error}</p>
@@ -144,8 +178,10 @@ function CoordinatorCaseDetail({ id }: { id: string }) {
           </Card>
 
           <CoordinatorCaseActions data={details.data} attention={details.attention}
-            attempts={details.attempts} staff={details.staff} reload={reload} />
-          <DoctorTransitions preview={details.preview} />
+            attempts={details.attempts} staff={details.staff} busy={action.busy} runAction={action.runAction} />
+          <TransitionActionPanel caseId={id} caseState={details.data.state} role="COORDINATOR" preview={details.preview}
+            referralId={currentReferral?.id} excludedProviderId={currentReferral?.toProvider.id}
+            busy={action.busy} runAction={action.runAction} />
 
           <Card title="Referrals" headingLevel={2}>
             {details.data.referrals.length ? <ul className="space-y-2 text-sm">
@@ -154,6 +190,8 @@ function CoordinatorCaseDetail({ id }: { id: string }) {
                 <p>Created <StaffTime value={referral.createdAt} /></p>
                 {referral.respondedAt && <p>Response recorded <StaffTime value={referral.respondedAt} /></p>}
                 {referral.rejectionReason && <p dir="auto">{referral.rejectionReason}</p>}
+                {referral.id === currentReferral?.id && context && mayRejectReferral(context) &&
+                  <RejectReferralForm id={referral.id} busy={action.busy} runAction={action.runAction} />}
               </li>)}
             </ul> : <p>No referrals recorded.</p>}
           </Card>
@@ -166,20 +204,22 @@ function CoordinatorCaseDetail({ id }: { id: string }) {
                 {appointment.location && <p dir="auto">{appointment.location}</p>}
                 {appointment.attendedAt && <p>Attended <StaffTime value={appointment.attendedAt} /></p>}
                 {appointment.delayReason && <p>{formatEnumLabel(appointment.delayReason)}</p>}
+                {context && details.currentAppointmentIds?.has(appointment.id) && mayRecordAttendance(context, appointment.status) &&
+                  <AttendanceForm id={appointment.id} busy={action.busy} runAction={action.runAction} />}
               </li>)}
             </ul> : <p>No appointments recorded.</p>}
           </Card>
 
           <Card title="Staff timeline" headingLevel={2}>
-            {details.data.events.length ? <ol className="space-y-2 text-sm">
-              {details.data.events.map((event) => <li key={event.id} className="rounded-lg border border-slate-200 p-3">
+            {details.events?.length ? <ol className="space-y-2 text-sm">
+              {details.events.map((event) => <li key={event.id} className="rounded-lg border border-slate-200 p-3">
                 <p className="font-semibold">{formatEnumLabel(event.type)}</p>
                 <p><StaffTime value={event.createdAt} /> · <bdi>{event.actorName ?? formatEnumLabel(event.actorType)}</bdi></p>
                 {event.toState && event.toState !== event.fromState && <p>
                   {event.fromState && <><StateBadge state={event.fromState} /> → </>}<StateBadge state={event.toState} />
                 </p>}
               </li>)}
-            </ol> : <p>No events recorded.</p>}
+            </ol> : <p>{details.events ? 'No events recorded.' : 'Timeline could not load.'}</p>}
           </Card>
 
           <Card title="Case notifications" headingLevel={2}>

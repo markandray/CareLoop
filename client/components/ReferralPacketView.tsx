@@ -1,14 +1,33 @@
 import Link from 'next/link';
 import type { ReferralPacket } from '@careloop/shared';
 import { formatStaffDubaiDateTime, textOrNotProvided } from '../lib/doctor-case';
-import { DoctorTransitions, type TransitionPreview } from './DoctorTransitions';
+import type { TransitionPreview } from './DoctorTransitions';
+import { TransitionActionPanel, type RunWorkflowAction, type StaffRole } from './TransitionActionPanel';
+import { AttendanceForm, RejectReferralForm } from './ReferralAppointmentActions';
+import { ResolveEscalationForm } from './ResolveEscalationForm';
+import { mayRejectReferral, mayRecordAttendance, mayResolveEscalation } from '../lib/workflow-actions';
+import { describeWorkflowSummary, type loadPacketWorkflow } from '../lib/workflow-data';
+import { formatEnumLabel } from '../lib/doctor-case';
 import { ExplanationView } from './ExplanationView';
 import { ShellLayout } from './ShellLayout';
 import { Badge, Card, EmptyState } from './ui';
 
-export function ReferralPacketView({ packet, preview, backHref = '/doctor' }: {
-  packet: ReferralPacket; preview: TransitionPreview; backHref?: '/doctor' | '/coordinator';
+export function ReferralPacketView({ packet, preview, workflow, role, providerId, busy, runAction, feedback, backHref = '/doctor' }: {
+  packet: ReferralPacket;
+  preview: TransitionPreview;
+  workflow: Awaited<ReturnType<typeof loadPacketWorkflow>>;
+  role: StaffRole;
+  providerId: string | null;
+  busy: boolean;
+  runAction: RunWorkflowAction;
+  feedback: React.ReactNode;
+  backHref?: '/doctor' | '/coordinator';
 }) {
+  const { summary, attention, events } = workflow;
+  const context = summary && {
+    role, actorProviderId: providerId, receivingProviderId: packet.receivingProvider.id,
+    state: summary.state, referralStatus: packet.status,
+  };
   return (
     <ShellLayout>
       <div className="space-y-5 [overflow-wrap:anywhere]">
@@ -49,7 +68,16 @@ export function ReferralPacketView({ packet, preview, backHref = '/doctor' }: {
           </dl>
         </header>
 
-        <DoctorTransitions preview={preview} />
+        {feedback}
+        {summary ? <>
+          <p className="text-sm">{describeWorkflowSummary(summary)}</p>
+          <TransitionActionPanel caseId={packet.caseId} caseState={summary.state} role={role}
+            referralId={packet.referralId} preview={preview} busy={busy} runAction={runAction} />
+          {attention && role === 'DOCTOR' && mayResolveEscalation(role, summary.state, summary.escalationLevel) &&
+            <Card title={`Escalation · ${formatEnumLabel(summary.escalationLevel)}`} headingLevel={2}>
+              <ResolveEscalationForm caseId={packet.caseId} needsDelayReason={attention.overdueBy > 0} busy={busy} runAction={runAction} />
+            </Card>}
+        </> : <p role="alert">Current workflow details could not load. Reload the case to continue.</p>}
 
         <Card title="Referral packet details" headingLevel={2}>
           <dl className="grid gap-4 sm:grid-cols-2">
@@ -62,6 +90,7 @@ export function ReferralPacketView({ packet, preview, backHref = '/doctor' }: {
               <dd className="mt-1 whitespace-pre-line text-sm text-slate-900">{textOrNotProvided(packet.recommendedNextStep)}</dd>
             </div>
           </dl>
+          {context && mayRejectReferral(context) && <RejectReferralForm id={packet.referralId} busy={busy} runAction={runAction} />}
         </Card>
 
         <Card title="Approved explanation" headingLevel={2}>
@@ -83,10 +112,27 @@ export function ReferralPacketView({ packet, preview, backHref = '/doctor' }: {
                       Attended {formatStaffDubaiDateTime(appointment.attendedAt)} (Asia/Dubai)
                     </p>
                   )}
+                  {context && mayRecordAttendance(context, appointment.status) &&
+                    <AttendanceForm id={appointment.id} busy={busy} runAction={runAction} />}
                 </li>
               ))}
             </ul>
           ) : <EmptyState title="No appointments recorded" />}
+        </Card>
+        <Card title="Operational attention" headingLevel={2}>
+          {attention ? <>
+            <p>{attention.label}</p>
+            {attention.reasons.length > 0 && <ul className="list-disc ps-5">
+              {attention.reasons.map((reason) => <li key={reason.code}>{reason.text}</li>)}
+            </ul>}
+          </> : <p>Attention details could not load.</p>}
+        </Card>
+        <Card title="Staff timeline" headingLevel={2}>
+          {events?.length ? <ol className="space-y-2 text-sm">
+            {events.map((event) => <li key={event.id}>
+              {formatEnumLabel(event.type)} · <time dateTime={event.createdAt}>{formatStaffDubaiDateTime(event.createdAt)} (Asia/Dubai)</time>
+            </li>)}
+          </ol> : <p>{events ? 'No events recorded.' : 'Timeline could not load.'}</p>}
         </Card>
       </div>
     </ShellLayout>

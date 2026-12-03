@@ -6,6 +6,8 @@ import type {
   ReferralPacket,
 } from '@careloop/shared';
 
+import { convertDubaiDateTime } from './dubai-datetime';
+
 export type DoctorCaseScreenMode = 'FULL' | 'REFERRAL_PACKET';
 
 export function getDoctorCaseViewMode(
@@ -62,12 +64,14 @@ export function formatEnumLabel(value: string): string {
 }
 
 export function formatStaffDubaiDateTime(value: string): string {
+  const local = convertDubaiDateTime(value, 'toLocal');
+  if (!local) return NOT_PROVIDED_TEXT;
   return new Intl.DateTimeFormat('en-GB-u-nu-latn', {
     dateStyle: 'medium',
     timeStyle: 'short',
-    timeZone: 'Asia/Dubai',
+    timeZone: 'UTC',
     numberingSystem: 'latn',
-  }).format(new Date(value));
+  }).format(new Date(`${local}:00Z`));
 }
 
 export function formatRecordEntries(

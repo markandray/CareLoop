@@ -2,64 +2,31 @@
 
 import { useState, type FormEvent } from 'react';
 import {
-  AssignOwnerRequestSchema, ContactChannelSchema, ContactOutcomeSchema, DelayReasonSchema,
-  ResolveEscalationRequestSchema, type AttentionResponse, type CaseDetailCoordinator,
+  AssignOwnerRequestSchema, ContactChannelSchema, ContactOutcomeSchema,
+  type AttentionResponse, type CaseDetailCoordinator,
   type ContactAttemptDto, type ProviderStaffDto,
 } from '@careloop/shared';
 import { apiFetch } from '../lib/api';
 import { buildContactAttemptBody, coordinatorMayResolve, requiresResolutionDelayReason } from '../lib/coordinator';
 import { formatEnumLabel, formatStaffDubaiDateTime } from '../lib/doctor-case';
-import { reviewErrorMessage } from '../lib/doctor-review';
+import { DelayReasonSelect, ResolveEscalationForm } from './ResolveEscalationForm';
+import type { RunWorkflowAction } from './TransitionActionPanel';
 import { Button, Card } from './ui';
 
 const inputClass = 'mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm';
 
-function DelayReasonSelect({ required = false }: { required?: boolean }) {
-  return (
-    <label className="block">
-      Delay reason {required ? '(required)' : '(optional)'}
-      <select className={inputClass} name="delayReason" required={required}>
-        <option value="">Select a reason</option>
-        {DelayReasonSchema.options.map((value) => <option key={value} value={value}>{formatEnumLabel(value)}</option>)}
-      </select>
-    </label>
-  );
-}
-
-type Action = 'contact' | 'owner' | 'resolve';
-
-export function CoordinatorCaseActions({ data, attention, attempts, staff, reload }: {
+export function CoordinatorCaseActions({ data, attention, attempts, staff, busy, runAction }: {
   data: CaseDetailCoordinator;
   attention: AttentionResponse | null;
   attempts: ContactAttemptDto[] | null;
   staff: ProviderStaffDto[] | null;
-  reload: () => Promise<void>;
+  busy: boolean;
+  runAction: RunWorkflowAction;
 }) {
-  const [pending, setPending] = useState<Action | null>(null);
   const [message, setMessage] = useState('');
   const path = `/api/v1/cases/${encodeURIComponent(data.id)}`;
   const closed = data.state === 'CLOSED';
   const needsDelayReason = attention ? requiresResolutionDelayReason(attention.overdueBy) : false;
-
-  async function run(form: HTMLFormElement, action: Action, request: () => Promise<unknown>, success: string) {
-    if (pending) return;
-    setPending(action);
-    setMessage('');
-    try {
-      await request();
-      form.reset();
-      setMessage(success);
-      try {
-        await reload();
-      } catch {
-        setMessage(`${success} Refresh this page to see the latest case details.`);
-      }
-    } catch (error) {
-      setMessage(reviewErrorMessage(error));
-    } finally {
-      setPending(null);
-    }
-  }
 
   async function logAttempt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,9 +42,11 @@ export function CoordinatorCaseActions({ data, attention, attempts, staff, reloa
       setMessage('Check the channel, outcome, notes and delay reason.');
       return;
     }
-    await run(form, 'contact', () => apiFetch(`${path}/contact-attempts`, { method: 'POST', body: result.data }),
+    setMessage('');
+    const saved = await runAction(() => apiFetch(`${path}/contact-attempts`, { method: 'POST', body: result.data }),
       result.data.outcome === 'REACHED' ? 'Contact attempt recorded.'
         : 'Contact attempt recorded. A reminder was sent to the patient. A third failed attempt for this step escalates the case.');
+    if (saved) form.reset();
   }
 
   async function assignOwner(event: FormEvent<HTMLFormElement>) {
@@ -88,25 +57,8 @@ export function CoordinatorCaseActions({ data, attention, attempts, staff, reloa
       setMessage('Select an eligible staff member.');
       return;
     }
-    await run(form, 'owner', () => apiFetch(`${path}/owner`, { method: 'PUT', body: result.data }), 'Owner assigned.');
-  }
-
-  async function resolve(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    const delayReason = fields.get('delayReason') || undefined;
-    if (needsDelayReason && !delayReason) {
-      setMessage('Select a delay reason for this overdue case.');
-      return;
-    }
-    const result = ResolveEscalationRequestSchema.safeParse({ actionPlan: fields.get('actionPlan'), delayReason });
-    if (!result.success) {
-      setMessage('Enter an action plan of 10 to 500 characters and check the delay reason.');
-      return;
-    }
-    await run(form, 'resolve', () => apiFetch(`${path}/escalation/resolve`, { method: 'POST', body: result.data }),
-      'Escalation resolved. The due date was reset.');
+    setMessage('');
+    if (await runAction(() => apiFetch(`${path}/owner`, { method: 'PUT', body: result.data }), 'Owner assigned.')) form.reset();
   }
 
   return (
@@ -121,13 +73,7 @@ export function CoordinatorCaseActions({ data, attention, attempts, staff, reloa
           </ul> : <p className="mt-2">No active attention reasons are available.</p>}
           {!coordinatorMayResolve(data.escalationLevel) ? <p className="mt-3 font-medium">A doctor must resolve this level</p>
             : !closed && (attention ? (
-              <form onSubmit={(event) => void resolve(event)} className="mt-4 max-w-lg space-y-3 text-sm">
-                <label className="block">Action plan
-                  <textarea className={inputClass} name="actionPlan" rows={3} required minLength={10} maxLength={500} />
-                </label>
-                <DelayReasonSelect required={needsDelayReason} />
-                <Button type="submit" loading={pending === 'resolve'} disabled={pending !== null}>Resolve escalation</Button>
-              </form>
+              <ResolveEscalationForm caseId={data.id} needsDelayReason={needsDelayReason} busy={busy} runAction={runAction} />
             ) : <p className="mt-3">Refresh the attention details before resolving this escalation.</p>)}
         </Card>
       )}
@@ -141,7 +87,7 @@ export function CoordinatorCaseActions({ data, attention, attempts, staff, reloa
                   {staff.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
                 </select>
               </label>
-              <Button type="submit" loading={pending === 'owner'} disabled={pending !== null}>Assign owner</Button>
+              <Button type="submit" disabled={busy}>Assign owner</Button>
             </form>
           ) : <p>{staff ? 'No eligible staff are available.' : 'Eligible staff could not load.'}</p>}
         </Card>
@@ -177,7 +123,7 @@ export function CoordinatorCaseActions({ data, attention, attempts, staff, reloa
               <textarea className={inputClass} name="notes" rows={3} maxLength={2000} />
             </label>
             <DelayReasonSelect />
-            <Button type="submit" loading={pending === 'contact'} disabled={pending !== null}>Log contact attempt</Button>
+            <Button type="submit" disabled={busy}>Log contact attempt</Button>
           </form>
         )}
       </Card>

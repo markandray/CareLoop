@@ -58,7 +58,7 @@ export function buildReviewEvidence(explanations: readonly Pick<ExplanationDto, 
 
 const errorMessages: Record<ApiErrorCode, string> = {
   CONFLICT: 'This case changed. Reload the page and try again.',
-  EVIDENCE_MISSING: 'Required review evidence is missing. Reload the case and check the current approvals.',
+  EVIDENCE_MISSING: 'Required workflow evidence is missing. Reload the case and check the current requirements.',
   DELAY_REASON_REQUIRED: 'A delay reason is required for this action.',
   FORBIDDEN: 'You do not have permission to complete this action.',
   NOT_FOUND: 'This case or explanation could not be found.',
