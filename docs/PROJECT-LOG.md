@@ -1147,6 +1147,24 @@ The advance request contract caps the amount at 365 regardless of unit. The form
 6. Change a case state as an authorized staff member in a separate browser window or profile. Confirm the administrator counts change on the next refresh.
 7. Open an admin case from the table. Confirm the Read-only view notice and the absence of workflow action panels, escalation resolution, and contact-attempt forms. Assign an eligible owner on an open case and verify the new owner and timeline entry.
 
+## T-306b — Progress
+
+The original CL-1007 reassignment returned HTTP 403 with `CONSENT_REQUIRED`. The action panel now identifies the selected provider and lets origin staff send an in-app consent request. The full staff view displays the current referral, the case deadline and earlier referrals. The coordinator case also names the provider of the owner queue whenever it matches the origin or a referral destination. The admin case notice explains the audited owner assignment exception.
+
+## T-306b — Tests
+
+- Maps `CONSENT_REQUIRED` to instructions naming the selected provider.
+- Offers Request consent only for a consent refusal with a destination and origin-provider access.
+- Shows the latest active referral first and earlier referrals in reverse chronological order. Keeps a rejected referral current until reassigned.
+- Confirms the seeded distribution and consent for CL-1007 and CL-1014.
+- CL-1007 clinic reassignment supersedes the rejected referral and moves the owner and deadline.
+- CL-1014 clinic referral without consent returns `CONSENT_REQUIRED` and leaves the case unchanged.
+- CL-1014 rejects clinic reassignment without writes and permits a patient consent request.
+
+## T-306b — Limitations
+
+Sending a request creates a simulated in-app notification. The patient grants consent separately. The interface keeps the confirmation for the open case form.
+
 ### D-083 — Explanation = templates first, optional LLM, clinician approval (T-401)
 
 **Decision:** Explanation = templates first, optional LLM, clinician approval
