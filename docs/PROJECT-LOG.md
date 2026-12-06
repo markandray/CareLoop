@@ -1151,8 +1151,12 @@ The advance request contract caps the amount at 365 regardless of unit. The form
 
 The original CL-1007 reassignment returned HTTP 403 with `CONSENT_REQUIRED`. The action panel now identifies the selected provider and lets origin staff send an in-app consent request. The full staff view displays the current referral, the case deadline and earlier referrals. The coordinator case also names the provider of the owner queue whenever it matches the origin or a referral destination. The admin case notice explains the audited owner assignment exception.
 
+On December 6, 2026, the Docker rebuild and demo reset exited 0. In Chrome, `coordinator.screening` reassigned CL-1007 to Al Bateen. Its current referral read Pending, Sheikh Khalifa Hospital appeared as Superseded under Referral history, the queue moved from the screening centre to Al Bateen, and the due time moved from December 7 at 04:41 to December 9 at 04:43 Dubai time. On CL-1014, the client named Al Bateen in the consent refusal and confirmed the in-app request with a disabled Request sent button. The admin opened CL-1001 from the attention table and saw the updated notice and owner assignment form. Ready for owner verification.
+
 ## T-306b — Tests
 
+- Both TypeScript checks, lint, Vitest, and the workspace build exited 0. Vitest passed 460 tests across 25 files.
+- Two consecutive Docker database runs each exited 0 with 318 passing, 0 failing, and 0 skipped.
 - Maps `CONSENT_REQUIRED` to instructions naming the selected provider.
 - Offers Request consent only for a consent refusal with a destination and origin-provider access.
 - Shows the latest active referral first and earlier referrals in reverse chronological order. Keeps a rejected referral current until reassigned.

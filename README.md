@@ -2,7 +2,6 @@
 
 [![CI](https://github.com/markandray/CareLoop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/markandray/CareLoop/actions/workflows/ci.yml)
 
-
 An actionable screening result can still fail to reach care. After screening, a patient may need an explanation, a confirmatory result, a referral, or an appointment. Each handoff creates an opportunity for the next action to go unassigned or for a delay to go unnoticed.
 
 CareLoop is a screening-to-care coordination prototype. It turns each actionable result into a case with one responsible owner and one due date while it is open. A timeline records the handoffs, operational rules flag stalled work, and closure requires documented evidence or authorized clinician sign-off, depending on the reason. The demo uses synthetic records.
@@ -86,7 +85,7 @@ All accounts use the configured `DEMO_PASSWORD`. The example is **`CareLoopDemo2
 5. The coordinator logs outreach. The screening doctor resolves LEVEL_2 with an action plan and an overdue delay reason. To show a coordinator resolving LEVEL_1, use a separate fresh run and stop at +25 hours.
 6. As the hospital coordinator, accept the referral, schedule a future appointment and record attendance. As the hospital doctor, record the care plan to start care, then close with `COMPLETED_CARE` and completion evidence. Review the timeline and resulting case state.
 
-OWNER TO CONFIRM: Run the full seeded demo from a clean setup, including both clock thresholds, English and Arabic patient views, and attendance through closure.
+Manually verified on December 6, 2026 from a clean clone through the stuck-case journey, including both clock thresholds, the English and Arabic patient views, attendance, and evidence-backed closure. CL-1007 reassignment and the CL-1014 consent request were verified after rebuilding and reseeding T-306b.
 
 ### Seeded consent scenarios
 
