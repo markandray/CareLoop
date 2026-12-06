@@ -15,6 +15,8 @@ import { describeWorkflowSummary, loadPacketWorkflow, loadWorkflowAttention, loa
 import { useWorkflowAction } from '../../../../lib/use-workflow-action';
 import { ExplanationView } from '../../../../components/ExplanationView';
 import { ReferralPacketView } from '../../../../components/ReferralPacketView';
+import { StaffReferrals } from '../../../../components/StaffReferrals';
+import { splitReferrals } from '../../../../lib/referral-history';
 import { ShellLayout } from '../../../../components/ShellLayout';
 import { AttentionBadge, Button, Card, Spinner, StateBadge } from '../../../../components/ui';
 import { apiFetch } from '../../../../lib/api';
@@ -38,7 +40,7 @@ async function loadCase(id: string, signal?: AbortSignal) {
   }
   if (data.view !== 'FULL') throw new Error('Unexpected case view');
 
-  const currentReferral = data.referrals.find((referral) => referral.status !== 'SUPERSEDED');
+  const currentReferral = splitReferrals(data.referrals).current;
   const appointmentIds = (data.state === 'APPOINTMENT_SCHEDULED' && currentReferral?.status === 'ACCEPTED')
     ? loadCursorItems((query) => apiFetch(`/api/v1/referrals/${currentReferral.id}/appointments?${query}`, {
       schema: AppointmentCursorPageSchema, ...options,
@@ -107,7 +109,12 @@ function CoordinatorCaseDetail({ id }: { id: string }) {
       role="COORDINATOR" providerId={providerId} busy={action.busy} runAction={action.runAction} feedback={feedback} />;
   }
 
-  const currentReferral = details?.data.referrals.find((referral) => referral.status !== 'SUPERSEDED');
+  const currentReferral = details && splitReferrals(details.data.referrals).current;
+  const owner = details?.data.owner;
+  const ownerProvider = details && owner?.kind === 'QUEUE'
+    ? [details.data.originProvider, ...details.data.referrals.map((referral) => referral.toProvider)]
+        .find(({ id }) => id === owner.providerId)
+    : undefined;
   const context = details && currentReferral && {
     role: 'COORDINATOR' as const, actorProviderId: providerId, receivingProviderId: currentReferral.toProvider.id,
     state: details.data.state, referralStatus: currentReferral.status,
@@ -134,7 +141,7 @@ function CoordinatorCaseDetail({ id }: { id: string }) {
             <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
               <div><dt>State</dt><dd><StateBadge state={details.data.state} /></dd></div>
               <div><dt>Urgency</dt><dd>{formatEnumLabel(details.data.urgencyLabel ?? details.data.intakeUrgency)}</dd></div>
-              <div><dt>Owner</dt><dd><bdi>{ownerLabel(details.data.owner)}</bdi></dd></div>
+              <div><dt>Owner</dt><dd><bdi>{ownerLabel(details.data.owner)}</bdi>{ownerProvider && <> · <bdi>{ownerProvider.name}</bdi></>}</dd></div>
               <div><dt>Due time</dt><dd>
                 {due.dubai && details.data.dueAt && <><StaffTime value={details.data.dueAt} /><br /></>}
                 <span className={due.overdue ? 'font-semibold text-rose-800' : ''}>{due.relative}</span>
@@ -162,18 +169,10 @@ function CoordinatorCaseDetail({ id }: { id: string }) {
             referralId={currentReferral?.id} excludedProviderId={currentReferral?.toProvider.id}
             busy={action.busy} runAction={action.runAction} />
 
-          <Card title="Referrals" headingLevel={2}>
-            {details.data.referrals.length ? <ul className="space-y-2 text-sm">
-              {details.data.referrals.map((referral) => <li key={referral.id} className="rounded-lg border border-slate-200 p-3">
-                <p className="font-semibold"><bdi>{referral.toProvider.name}</bdi> · {formatEnumLabel(referral.status)}</p>
-                <p>Created <StaffTime value={referral.createdAt} /></p>
-                {referral.respondedAt && <p>Response recorded <StaffTime value={referral.respondedAt} /></p>}
-                {referral.rejectionReason && <p dir="auto">{referral.rejectionReason}</p>}
-                {referral.id === currentReferral?.id && context && mayRejectReferral(context) &&
-                  <RejectReferralForm id={referral.id} busy={action.busy} runAction={action.runAction} />}
-              </li>)}
-            </ul> : <p>No referrals recorded.</p>}
-          </Card>
+          <StaffReferrals referrals={details.data.referrals} dueAt={details.data.dueAt}>
+            {currentReferral && context && mayRejectReferral(context) &&
+              <RejectReferralForm id={currentReferral.id} busy={action.busy} runAction={action.runAction} />}
+          </StaffReferrals>
 
           <Card title="Appointments" headingLevel={2}>
             {details.data.appointments.length ? <ul className="space-y-2 text-sm">

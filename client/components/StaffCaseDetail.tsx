@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { ReferralPacketView } from './ReferralPacketView';
 import { DoctorReview } from './DoctorReview';
 import type { TransitionPreview } from './DoctorTransitions';
+import { StaffReferrals } from './StaffReferrals';
+import { splitReferrals } from '../lib/referral-history';
 import { TransitionActionPanel, loadTransitionPreview, workflowCasePath } from './TransitionActionPanel';
 import { RejectReferralForm } from './ReferralAppointmentActions';
 import { ResolveEscalationForm } from './ResolveEscalationForm';
@@ -226,7 +228,7 @@ export function StaffCaseDetail({ id, role }: { id: string; role: 'DOCTOR' | 'AD
   }
 
   const detail = caseResponse;
-  const currentReferral = detail.referrals.find((referral) => referral.status !== 'SUPERSEDED');
+  const currentReferral = splitReferrals(detail.referrals).current;
   const context = currentReferral && {
     role: 'DOCTOR' as const, actorProviderId: user?.providerId ?? null,
     receivingProviderId: currentReferral.toProvider.id, state: detail.state, referralStatus: currentReferral.status,
@@ -349,25 +351,10 @@ export function StaffCaseDetail({ id, role }: { id: string; role: 'DOCTOR' | 'AD
         </Card>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <Card title="Referrals" headingLevel={2}>
-            {detail.referrals.length ? (
-              <ul className="space-y-3">
-                {detail.referrals.map((referral) => (
-                  <li key={referral.id} className="rounded-lg border border-slate-200 p-3">
-                    <p className="font-semibold text-slate-900">{referral.toProvider.name}</p>
-                    <p className="text-sm text-slate-700">
-                      {referral.status}
-                      {referral.respondedAt ? ` · responded ${formatStaffDubaiDateTime(referral.respondedAt)}` : ''}
-                    </p>
-                    {referral.reason && <p className="mt-1 text-sm text-slate-600">{referral.reason}</p>}
-                    {referral.rejectionReason && <p className="mt-1 text-sm text-rose-800">Reason: {referral.rejectionReason}</p>}
-                    {!admin && referral.id === currentReferral?.id && context && mayRejectReferral(context) &&
-                      <RejectReferralForm id={referral.id} busy={action.busy} runAction={action.runAction} />}
-                  </li>
-                ))}
-              </ul>
-            ) : <EmptyState title="No referrals recorded" />}
-          </Card>
+          <StaffReferrals referrals={detail.referrals} dueAt={detail.dueAt}>
+            {!admin && currentReferral && context && mayRejectReferral(context) &&
+              <RejectReferralForm id={currentReferral.id} busy={action.busy} runAction={action.runAction} />}
+          </StaffReferrals>
 
           <Card title="Appointments" headingLevel={2}>
             {detail.appointments.length ? (
