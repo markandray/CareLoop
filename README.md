@@ -2,7 +2,6 @@
 
 [![CI](https://github.com/markandray/CareLoop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/markandray/CareLoop/actions/workflows/ci.yml)
 
-<!-- OWNER TO CONFIRM: main is the intended default branch for the CI badge. -->
 
 An actionable screening result can still fail to reach care. After screening, a patient may need an explanation, a confirmatory result, a referral, or an appointment. Each handoff creates an opportunity for the next action to go unassigned or for a delay to go unnoticed.
 
@@ -88,6 +87,15 @@ All accounts use the configured `DEMO_PASSWORD`. The example is **`CareLoopDemo2
 6. As the hospital coordinator, accept the referral, schedule a future appointment and record attendance. As the hospital doctor, record the care plan to start care, then close with `COMPLETED_CARE` and completion evidence. Review the timeline and resulting case state.
 
 OWNER TO CONFIRM: Run the full seeded demo from a clean setup, including both clock thresholds, English and Arabic patient views, and attendance through closure.
+
+### Seeded consent scenarios
+
+Sign in as `coordinator.screening@careloop.local` for either case. Select **Al Bateen Community Health Clinic** as the destination.
+
+| Case | Starting point | Action |
+| --- | --- | --- |
+| CL-1007 | Rejected hospital referral. The patient has granted Al Bateen consent. | Reassign the referral. Confirm the new pending referral, queue and due date, and check Referral history for the superseded hospital referral. |
+| CL-1014 | Reviewed and notified. The patient has yet to grant Al Bateen consent. | Start a referral. The action panel explains the missing consent and lets you send a request to the patient. |
 
 ## Tests
 

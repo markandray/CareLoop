@@ -119,6 +119,7 @@ async function main(): Promise<void> {
   await call(referrer, 'POST', `/cases/${rejected.id}/transitions`, { transitionKey: 'CREATE_REFERRAL_FROM_REVIEW', expectedState: 'CLINICIAN_REVIEWED', evidence: { toProviderId: providerIds[rejected.p === providerIds[0] ? 1 : 0], referralReason: 'Synthetic referral.' } });
   const rejectedReferral = await prisma.referral.findFirstOrThrow({ where: { caseId: rejected.id, status: 'PENDING' } });
   await call(receiving, 'POST', `/referrals/${rejectedReferral.id}/reject`, { rejectionReason: 'Synthetic capacity example.' });
+  await call(rejected.patientRole, 'POST', '/patients/me/consents', { providerId: providerIds[2], scope: 'CROSS_PROVIDER_REFERRAL' });
   cases[6]!.state = 'REFERRAL_PENDING';
   const accepted = await review(await prepare(7, { provider: 0 })); await dispatch(accepted);
   await call('coordA', 'POST', `/cases/${accepted.id}/transitions`, { transitionKey: 'CREATE_REFERRAL_FROM_REVIEW', expectedState: 'CLINICIAN_REVIEWED', evidence: { toProviderId: providerIds[0], referralReason: 'Synthetic referral.' } });
@@ -158,6 +159,7 @@ async function main(): Promise<void> {
   const declined = await review(await prepare(12, { provider: 0 })); await dispatch(declined);
   const pat = await call(declined.patientRole, 'POST', `/cases/${declined.id}/decline-care`, { reason: 'Synthetic patient preference.' }); void pat;
   await call('doctorA', 'POST', `/cases/${declined.id}/transitions`, { transitionKey: 'CLOSE_AFTER_REVIEW_PATIENT_DECLINED', expectedState: 'CLINICIAN_REVIEWED', evidence: { closureReason: 'PATIENT_DECLINED', documentedReason: 'Synthetic patient declined further care.' } }); cases[12]!.state = 'CLOSED';
+  // 14 has a dispatched review and no consent for Al Bateen, so the coordinator can demonstrate requesting consent.
   const contacts = await review(await prepare(13, { provider: 0 })); await dispatch(contacts);
   await call('coordA', 'POST', `/cases/${contacts.id}/contact-attempts`, { channel: 'PHONE', outcome: 'FAILED', delayReason: 'PATIENT_UNREACHABLE' });
   await call('coordA', 'POST', `/cases/${contacts.id}/contact-attempts`, { channel: 'PHONE', outcome: 'FAILED', delayReason: 'PATIENT_UNREACHABLE' });
