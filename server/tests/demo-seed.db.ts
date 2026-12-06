@@ -66,6 +66,12 @@ test('demo seed creates the requested cases in each workflow state', async () =>
   const rows = await prisma.screeningCase.findMany({ where: { id: { in: caseIds } }, select: { state: true } });
   const counts = Object.fromEntries(['NEW', 'CLINICIAN_REVIEWED', 'CONFIRMATION_PENDING', 'REFERRAL_PENDING', 'REFERRAL_ACCEPTED', 'APPOINTMENT_SCHEDULED', 'CARE_STARTED', 'CLOSED'].map((state) => [state, rows.filter((row) => row.state === state).length]));
   assert.deepEqual(counts, { NEW: 3, CLINICIAN_REVIEWED: 3, CONFIRMATION_PENDING: 1, REFERRAL_PENDING: 2, REFERRAL_ACCEPTED: 1, APPOINTMENT_SCHEDULED: 2, CARE_STARTED: 1, CLOSED: 2 });
+  const clinic = await getClinic();
+  const hasClinicConsent = async (id: string) => Boolean(await prisma.consent.findFirst({
+    where: { patient: { cases: { some: { id } } }, providerId: clinic.id, scope: 'CROSS_PROVIDER_REFERRAL', revokedAt: null },
+  }));
+  assert.equal(await hasClinicConsent(caseIds[6]!), true);
+  assert.equal(await hasClinicConsent(caseIds[13]!), false);
 });
 
 test('each demo case starts with CASE_CREATED and follows allowed state-machine transitions', async () => {
@@ -259,4 +265,109 @@ test('stuck demo case reaches MEDIUM at 25 hours, HIGH at 72 hours, and LEVEL_3 
   await clock.advance(24, 'hours');
   await runEscalationSweep({ prisma, clock });
   assert.equal((await prisma.screeningCase.findUniqueOrThrow({ where: { id: stuckId } })).escalationLevel, 'LEVEL_3');
+});
+
+async function screeningCoordinatorPost(path: string, body: object) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { email: 'coordinator.screening@careloop.local' } });
+  const token = jwt.sign({ userId: user.id, role: user.role }, secret, { expiresIn: '1h' });
+  return await fetch(`${apiUrl}/api/v1${path}`, {
+    method: 'POST',
+    headers: {
+      Cookie: `${AUTH_COOKIE_NAME}=${token}`,
+      Origin: 'http://localhost:3000',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+function getClinic() {
+  return prisma.provider.findFirstOrThrow({ where: { name: 'Al Bateen Community Health Clinic' } });
+}
+
+function snapshotCase(caseId: string) {
+  return prisma.screeningCase.findUniqueOrThrow({
+    where: { id: caseId },
+    include: {
+      referrals: { orderBy: { id: 'asc' } },
+      events: { orderBy: { id: 'asc' } },
+      evidence: { orderBy: { id: 'asc' } },
+      notifications: { orderBy: { id: 'asc' } },
+    },
+  });
+}
+
+test('CL-1007 clinic reassignment supersedes the rejected referral and moves the owner and deadline', async () => {
+  const caseId = caseIds[6]!;
+  const clinic = await getClinic();
+  const before = await snapshotCase(caseId);
+  const oldReferral = before.referrals[0]!;
+  assert.equal(oldReferral.status, 'REJECTED');
+
+  const result = await screeningCoordinatorPost(`/cases/${caseId}/transitions`, {
+    transitionKey: 'REASSIGN_REFERRAL',
+    expectedState: 'REFERRAL_PENDING',
+    delayReason: 'PROVIDER_DELAY',
+    evidence: { toProviderId: clinic.id, referralReason: 'Synthetic reassignment to the clinic.' },
+  });
+  assert.equal(result.status, 200, await result.text());
+  const after = await snapshotCase(caseId);
+  assert.equal(after.referrals.length, 2);
+  assert.equal(after.referrals.find(({ id }) => id === oldReferral.id)?.status, 'SUPERSEDED');
+  assert.equal(after.referrals.find(({ toProviderId }) => toProviderId === clinic.id)?.status, 'PENDING');
+  assert.equal(after.ownerQueueRole, 'COORDINATOR');
+  assert.equal(after.ownerQueueProviderId, clinic.id);
+  assert.notEqual(after.ownerQueueProviderId, before.ownerQueueProviderId);
+  assert.notDeepEqual(after.dueAt, before.dueAt);
+  assert.equal(after.reassignmentCount, before.reassignmentCount + 1);
+  assert.ok(after.events.some(({ type }) => type === 'REFERRAL_REASSIGNED'));
+});
+
+test('CL-1014 clinic referral without consent returns CONSENT_REQUIRED and leaves the case unchanged', async () => {
+  const caseId = caseIds[13]!;
+  const clinic = await getClinic();
+  const before = await snapshotCase(caseId);
+  const result = await screeningCoordinatorPost(`/cases/${caseId}/transitions`, {
+    transitionKey: 'CREATE_REFERRAL_FROM_REVIEW',
+    expectedState: 'CLINICIAN_REVIEWED',
+    evidence: { toProviderId: clinic.id, referralReason: 'Synthetic referral to the clinic.' },
+  });
+  assert.equal(result.status, 403);
+  assert.equal((await result.json()).error.code, 'CONSENT_REQUIRED');
+  assert.deepEqual(await snapshotCase(caseId), before);
+});
+
+test('CL-1014 rejects clinic reassignment without writes and permits a patient consent request', async () => {
+  const caseId = caseIds[13]!;
+  const clinic = await getClinic();
+  const initial = await snapshotCase(caseId);
+  const referral = await screeningCoordinatorPost(`/cases/${caseId}/transitions`, {
+    transitionKey: 'CREATE_REFERRAL_FROM_REVIEW',
+    expectedState: 'CLINICIAN_REVIEWED',
+    evidence: { toProviderId: initial.originProviderId, referralReason: 'Synthetic local referral.' },
+  });
+  assert.equal(referral.status, 200, await referral.text());
+  const local = await prisma.referral.findFirstOrThrow({ where: { caseId, status: 'PENDING' } });
+  const rejection = await screeningCoordinatorPost(`/referrals/${local.id}/reject`, {
+    rejectionReason: 'Synthetic capacity example.',
+  });
+  assert.equal(rejection.status, 200, await rejection.text());
+  const before = await snapshotCase(caseId);
+  const result = await screeningCoordinatorPost(`/cases/${caseId}/transitions`, {
+    transitionKey: 'REASSIGN_REFERRAL',
+    expectedState: 'REFERRAL_PENDING',
+    delayReason: 'PROVIDER_DELAY',
+    evidence: { toProviderId: clinic.id, referralReason: 'Synthetic reassignment to the clinic.' },
+  });
+  assert.equal(result.status, 403);
+  assert.equal((await result.json()).error.code, 'CONSENT_REQUIRED');
+  assert.deepEqual(await snapshotCase(caseId), before);
+  const notice = await screeningCoordinatorPost(`/cases/${caseId}/consent-requests`, { providerId: clinic.id });
+  assert.equal(notice.status, 201);
+  const { id, status, templateKey } = await notice.json();
+  assert.equal(templateKey, 'consent_needed');
+  assert.equal(status, 'SENT');
+  const patientUserId = (await prisma.patient.findUniqueOrThrow({ where: { id: before.patientId } })).userId;
+  const sent = await prisma.notification.findUniqueOrThrow({ where: { id } });
+  assert.equal(sent.userId, patientUserId);
 });
