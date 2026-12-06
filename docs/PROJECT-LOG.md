@@ -1286,11 +1286,11 @@ CI uses the existing server workspace test command and its advisory lock. Postgr
 
 - `npm run lint` exited 0.
 - `npm test` exited 0 with 454 passing tests across 23 files.
+- The first [GitHub Actions run](https://github.com/markandray/CareLoop/actions/runs/47586332709) passed the build and PostgreSQL suite.
 - Owner verification commands are `npm run lint` and `npm test`. Check the build and database steps in the GitHub Actions run.
 
 ## T-701 — Limitations
 
-- The workflow needs a GitHub Actions run to verify its build and database steps.
 - Confirm the default branch used in the badge and fill in the copyright holder in the MIT license.
 - The seeded browser checkpoint found an Assign owner form on the admin read-only page. The rejected referral stayed visible after a reassignment submission. The README retains the journey verification marker.
 
@@ -1349,4 +1349,23 @@ Test evidence for this task is described in the Progress entries above and in `d
 ## T-703a — Limitations
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
+
+## T-704 — Progress
+
+**2026-12-06** — Captured nine seeded demo screenshots and linked them from the README. Ready for owner verification.
+
+### D-096 — Use one case for the two tracker languages (T-704)
+
+The English and Arabic tracker screenshots show CL-1002 using the same synthetic patient account. The English case list uses the English demo account.
+
+## T-704 — Tests
+
+- Re-ran the published Quick start from a GitHub checkout with a new PostgreSQL volume. The Compose build and base seed succeeded, health returned OK, and the scenario seed exited 0 with 15 cases. Verified role sign-in through the browser.
+- Verified CL-1006 escalation, referral acceptance, scheduling, attendance, start of care, and documented closure. The English case list displayed care completed. Verified CL-1002 bilingual approval and dispatch, Arabic explanation notice, and right-to-left layout.
+- Owner verification commands are the README Quick start and `npm run demo:reset`. Open the linked screenshots to review the requested views.
+
+## T-704 — Limitations
+
+- The admin case displayed Assign owner despite the read-only label. CL-1007 continued to display its rejected referral after reassignment was submitted.
+- A demo video remains pending.
 

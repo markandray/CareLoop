@@ -115,6 +115,14 @@ GitHub Actions runs lint, the build, unit tests, and the database suite on Node.
 | `scripts/` | Documentation generation |
 | `docs/` | Technical write-up, validation evidence and task history |
 
+## Demo screenshots
+
+- [Login and demo accounts](docs/images/login.jpg)
+- [English case list](docs/images/patient-en-cases.jpg), [English case tracker](docs/images/patient-en-case.jpg), and [Arabic view of the same case](docs/images/patient-ar-case.jpg)
+- [Doctor worklist](docs/images/doctor-worklist.jpg) and [bilingual review](docs/images/doctor-review.jpg)
+- [Coordinator escalation queue](docs/images/coordinator-escalation.jpg) and [blocked workflow action](docs/images/case-blocked-action.jpg)
+- [Admin clock and headline totals](docs/images/admin-clock.jpg)
+
 ## Documentation
 
 - [01 Problem statement](docs/01-Problem-Statement.md)
