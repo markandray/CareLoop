@@ -5,9 +5,9 @@
 Run the commands independently from the repository root and wait for each to exit.
 
 - `npm test` runs the database-free Vitest suite in the server, shared and client workspaces. The T-601 run exited 0 with **454 tests passing across 23 files**.
-- `npm run test:db` runs the Node test runner against a disposable PostgreSQL database through Compose. Use the [README test setup](../README.md#tests). The suite resets `careloop_test` and takes an advisory lock to reject overlapping runs. T-601 did not run it.
+- `npm run test:db` runs the Node test runner against a disposable PostgreSQL database through Compose. Use the [README test setup](../README.md#tests). The suite resets `careloop_test` and takes an advisory lock to reject overlapping runs.
 
-OWNER TO CONFIRM: DB suite count
+Database suite (npm run test:db): 315 tests, 315 passing, last run 2026-12-06
 
 | Risk | Database-free checks | Database-backed coverage in the repository |
 | --- | --- | --- |

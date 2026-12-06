@@ -44,16 +44,20 @@ From the repository root, with Docker Compose, Node.js 22 and npm 10 or later:
 
 ```sh
 cp .env.example .env
-docker compose up --build -d
+docker compose build
+npm run seed
+docker compose up -d
 ```
 
-Once the [API health check](http://localhost:4000/health) returns `{"status":"OK"}`, seed the demo:
+The first seed applies migrations and creates demo accounts so the API can start. Once the [API health check](http://localhost:4000/health) returns `{"status":"OK"}`, populate the demo cases through the running API.
 
 ```sh
-npm run demo:reset
+npm run seed:demo
 ```
 
 Use the reset only against a disposable local demo database. It deletes all data in the configured development database and reseeds the synthetic scenario. It requires `ALLOW_DEMO_RESET=true` and is blocked in production.
+
+The client container uses `http://server:4000` for internal API requests. The `localhost` addresses below are for your browser and terminal.
 
 Open the [login page](http://localhost:3000/login). REST routes use the base URL `http://localhost:4000/api/v1`.
 
