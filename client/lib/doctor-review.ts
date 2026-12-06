@@ -70,8 +70,11 @@ const errorMessages: Record<ApiErrorCode, string> = {
   INTERNAL_ERROR: 'We could not complete this action. Try again.',
 };
 
-export function reviewErrorMessage(error: unknown, action?: 'dispatch'): string {
+export function reviewErrorMessage(error: unknown, action?: 'dispatch' | { consentProviderName: string }): string {
   if (error instanceof ApiError) {
+    if (error.code === 'CONSENT_REQUIRED' && typeof action === 'object') {
+      return `The patient has not agreed to share information with ${action.consentProviderName}. Ask the patient for consent, then try again.`;
+    }
     if (action === 'dispatch') {
       if (error.status === 409) return 'Already sent';
       if (error.status === 422 && error.code === 'EVIDENCE_MISSING') {

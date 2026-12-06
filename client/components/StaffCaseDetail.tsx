@@ -303,6 +303,7 @@ export function StaffCaseDetail({ id, role }: { id: string; role: 'DOCTOR' | 'AD
         {feedback}
         {admin && detail.state !== 'CLOSED' && <OwnerAssignmentForm caseId={id} staff={staff} busy={action.busy} runAction={action.runAction} />}
         {!admin && detail.state !== 'NEW' && <TransitionActionPanel caseId={id} caseState={detail.state} role="DOCTOR" preview={preview}
+          isOriginProvider={user?.providerId === detail.originProvider.id}
           referralId={currentReferral?.id} busy={action.busy} runAction={action.runAction} />}
         {!admin && mayResolveEscalation('DOCTOR', detail.state, detail.escalationLevel) &&
           <Card title={`Escalation · ${formatEnumLabel(detail.escalationLevel)}`} headingLevel={2}>

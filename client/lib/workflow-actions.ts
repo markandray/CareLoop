@@ -1,3 +1,4 @@
+import { ApiError } from './api';
 import { RecordAttendanceRequestSchema, transitionMatrix, type AvailableTransition, type AppointmentStatus, type CaseState, type EscalationLevel, type ReferralStatus, type Role } from '@careloop/shared';
 
 export function buildAttendanceBody(status: string, delayReason = '', note = '') {
@@ -34,4 +35,8 @@ export function mayResolveEscalation(role: Role, state: CaseState, level: Escala
 export function maySubmitTransition(entry: Pick<AvailableTransition, 'transitionKey' | 'allowed'>, state: CaseState, role: Role): boolean {
   const definition = transitionMatrix.find((row) => row.key === entry.transitionKey);
   return entry.allowed && definition?.from === state && definition.allowedRoles.some((allowedRole) => allowedRole === role);
+}
+
+export function mayRequestTransitionConsent(error: unknown, providerId: string | undefined, isOriginProvider: boolean): boolean {
+  return error instanceof ApiError && error.code === 'CONSENT_REQUIRED' && Boolean(providerId) && isOriginProvider;
 }

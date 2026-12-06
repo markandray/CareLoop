@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { AvailableTransitionsResponseSchema, ProviderCursorPageSchema, type AvailableTransition, type CaseState } from '@careloop/shared';
+import { AvailableTransitionsResponseSchema, ProviderCursorPageSchema, NotificationDtoSchema, ConsentRequestNotificationRequestSchema, type AvailableTransition, type CaseState } from '@careloop/shared';
 import { apiFetch } from '../lib/api';
 import { coordinatorNow, loadCursorItems, loadDemoClock } from '../lib/coordinator';
 import { formatEnumLabel } from '../lib/doctor-case';
-import { maySubmitTransition } from '../lib/workflow-actions';
+import { mayRequestTransitionConsent, maySubmitTransition } from '../lib/workflow-actions';
 import { reviewErrorMessage } from '../lib/doctor-review';
 import { buildTransitionRequest, delayReasonField, isConfiguredTransition, transitionForms } from '../lib/transition-forms';
 import { TransitionBlockers, type TransitionPreview } from './DoctorTransitions';
@@ -36,12 +36,16 @@ type PanelProps = {
   referralId?: string;
   preview?: TransitionPreview;
   excludedProviderId?: string;
+  isOriginProvider?: boolean;
   busy: boolean;
   runAction: RunWorkflowAction;
 };
 
 function TransitionForm({ entry, ...props }: PanelProps & { entry: AvailableTransition }) {
   const [error, setError] = useState('');
+  const [consentProvider, setConsentProvider] = useState<{ id: string; name: string }>();
+  const [sentConsentIds, setSentConsentIds] = useState<string[]>([]);
+  const consentSent = consentProvider && sentConsentIds.includes(consentProvider.id);
   const [providers, setProviders] = useState<{ id: string; name: string }[] | null>(null);
   const [providerError, setProviderError] = useState(false);
   const key = entry.transitionKey;
@@ -70,6 +74,7 @@ function TransitionForm({ entry, ...props }: PanelProps & { entry: AvailableTran
     const values = Object.fromEntries(Array.from(new FormData(form), ([name, value]) => [name, String(value)]));
     if (props.referralId) values.referralId = props.referralId;
     setError('');
+    setConsentProvider(undefined);
     void props.runAction(async () => {
       const clock = fields.some((field) => field.type === 'datetime') ? await loadDemoClock() : null;
       const result = buildTransitionRequest(transitionKey, values, props.caseState, {
@@ -79,8 +84,29 @@ function TransitionForm({ entry, ...props }: PanelProps & { entry: AvailableTran
         setError(result.message);
         return false;
       }
-      return apiFetch(`${workflowCasePath(props.caseId)}/transitions`, { method: 'POST', body: result.data });
+      try {
+        return await apiFetch(`${workflowCasePath(props.caseId)}/transitions`, { method: 'POST', body: result.data });
+      } catch (error) {
+        const provider = providers?.find(({ id }) => id === values.toProviderId);
+        if (!provider || !mayRequestTransitionConsent(error, provider.id, props.isOriginProvider === true)) throw error;
+        setError(reviewErrorMessage(error, { consentProviderName: provider.name }));
+        setConsentProvider(provider);
+        return false;
+      }
     }, `${entry.label} saved.`).then((saved) => { if (saved) form.reset(); });
+  }
+
+  function requestConsent() {
+    if (!consentProvider || consentSent) return;
+    const providerId = consentProvider.id;
+    void props.runAction(async () => {
+      await apiFetch(`${workflowCasePath(props.caseId)}/consent-requests`, {
+        method: 'POST',
+        body: ConsentRequestNotificationRequestSchema.parse({ providerId }),
+        schema: NotificationDtoSchema,
+      });
+      setSentConsentIds((ids) => [...ids, providerId]);
+    }, 'Consent request sent.');
   }
 
   return (
@@ -92,7 +118,8 @@ function TransitionForm({ entry, ...props }: PanelProps & { entry: AvailableTran
             {field.type === 'textarea' ? (
               <textarea className={workflowInputClass} name={field.name} required={field.required} maxLength={field.maxLength} rows={3} />
             ) : field.source === 'providers' ? (
-              <select className={workflowInputClass} name={field.name} required={field.required} defaultValue="" disabled={!providers}>
+              <select className={workflowInputClass} name={field.name} required={field.required} defaultValue="" disabled={!providers}
+                onChange={() => { setError(''); setConsentProvider(undefined); }}>
                 <option value="">{providerError ? 'Providers could not load' : providers ? 'Select a provider' : 'Loading providers…'}</option>
                 {providers?.filter((provider) => provider.id !== props.excludedProviderId || key !== 'REASSIGN_REFERRAL')
                   .map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
@@ -111,7 +138,10 @@ function TransitionForm({ entry, ...props }: PanelProps & { entry: AvailableTran
         ))}
         <Button type="submit" disabled={props.busy || (hasProvider && !providers) || (key === 'ACCEPT_REFERRAL' && !props.referralId)}>{entry.label}</Button>
       </fieldset>
-      <p role="status">{error}</p>
+      <p role="status">{consentSent ? `Consent request sent for ${consentProvider.name}.` : error}</p>
+      {consentProvider && <Button type="button" onClick={requestConsent} disabled={props.busy || consentSent}>
+        {consentSent ? 'Request sent' : 'Request consent'}
+      </Button>}
     </form>
   );
 }

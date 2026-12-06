@@ -158,6 +158,7 @@ function CoordinatorCaseDetail({ id }: { id: string }) {
           <CoordinatorCaseActions data={details.data} attention={details.attention}
             attempts={details.attempts} staff={details.staff} busy={action.busy} runAction={action.runAction} />
           <TransitionActionPanel caseId={id} caseState={details.data.state} role="COORDINATOR" preview={details.preview}
+            isOriginProvider={providerId === details.data.originProvider.id}
             referralId={currentReferral?.id} excludedProviderId={currentReferral?.toProvider.id}
             busy={action.busy} runAction={action.runAction} />
 
