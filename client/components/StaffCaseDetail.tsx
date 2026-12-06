@@ -248,7 +248,7 @@ export function StaffCaseDetail({ id, role }: { id: string; role: 'DOCTOR' | 'AD
         <Link href={backHref} className="text-sm font-medium text-teal-900 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">
           {backLabel}
         </Link>
-        {admin && <p className="rounded-lg bg-slate-100 p-3 text-sm font-semibold">Read-only view</p>}
+        {admin && <p className="rounded-lg bg-slate-100 p-3 text-sm font-semibold">Read-only view. Admins can assign an owner (recorded in the audit log); all other actions belong to doctors and coordinators.</p>}
         <header className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
