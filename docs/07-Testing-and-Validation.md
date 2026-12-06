@@ -23,7 +23,7 @@ Database suite (npm run test:db): 315 tests, 315 passing, last run 2026-12-06
 
 - Live Compose setup, demo reset, the PostgreSQL suite and a production build were outside this run.
 - Complete the seeded walkthrough in English and Arabic, including both CL-1006 thresholds and closure, then check keyboard, focus, announcements, contrast and narrow/wide RTL layouts. Browser verification is manual.
-- The dedicated analytics and cohort simulation are unimplemented, so there are no simulation results or language-group outcome measures to validate.
+- Dedicated live analytics remain planned. Synthetic simulation. All probabilities and delays are illustrative assumptions. These results provide no empirical effect estimates or clinical validation. See the [simulation validation and results](10-Simulation.md).
 
 The sections below retain historical task evidence and checklists. Their results refer to the revisions recorded in those sections.
 

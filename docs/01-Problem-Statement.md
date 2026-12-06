@@ -22,4 +22,4 @@ The prototype follows one illustrative adult screening pathway using synthetic d
 
 ## Non-goals
 
-The prototype excludes real patient records, hospital or lab integration, external message delivery, clinical risk prediction, autonomous clinical decisions, native mobile apps, and video consultations. The workflow has no clinical validation. Dedicated analytics, consult and follow-up APIs, and cohort simulation remain planned.
+The prototype excludes real patient records, hospital or lab integration, external message delivery, clinical risk prediction, autonomous clinical decisions, native mobile apps, and video consultations. The workflow has no clinical validation. Dedicated analytics and APIs for consults and follow-ups remain planned. The [cohort simulation](10-Simulation.md) explores the effect of tracking under stated assumptions.

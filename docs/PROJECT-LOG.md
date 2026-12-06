@@ -1259,13 +1259,51 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
+## T-404 — Progress
+
+Implemented the database-free simulation, CLI, generated JSON and Markdown results, and reviewer links. Added the central scenario to the README and moved the existing screenshot links near the top. Ready for owner verification with `npm run lint`, `npx tsc --noEmit -p server`, `npm test` and `npm run simulate`.
+
+The default run produced 56.9% baseline and 73.6% central CareLoop care starts by day 120. Documented outcomes were 56.9% and 82.0%. Both control arms matched. Synthetic simulation. All probabilities and delays are illustrative assumptions. These results provide no empirical effect estimates or clinical validation.
+
+### D-090 — Preserve parallel acknowledgement (T-404)
+
+Start its timer when notification is dispatched and observe it alongside referral progress. This preserves the product rule that missing acknowledgement does not stop clinical handoffs.
+
+### D-091 — Pair all random draws (T-404)
+
+Draw language, delays, stalls and rescue and closure events before evaluating either arm. Zeroing all recovery probabilities disables the added responses, detection and closure, so the control checks the entire arm report. The same incidental late rescue is available in every arm and scenario.
+
+### D-092 — Use configured operational thresholds on an hourly grid (T-404)
+
+Advance directly to the next scheduled event and clip outcomes at day 120. Use the routine SLA values and time-based escalation thresholds from workflow configuration. Use the appointment recovery window as a proxy for the delay until care start.
+
+## T-404 — Tests
+
+- `npm run lint` exited 0.
+- `npm test` exited 0 with 470 tests passing across 26 files. The simulation suite checks the first five PRNG draws, quantile interpolation, lognormal and Bernoulli boundaries, seed determinism, control equality, recovery monotonicity, share bounds and denominators, subgroup suppression, parallel acknowledgement, and byte-for-byte reproducibility of the checked-in JSON with the disclaimer.
+- `npx tsc --noEmit -p server` exited 0 after adding the explicit shared language type at the cohort draw.
+- `npm run simulate` exited 0 after switching the CLI invocation to the existing tsx import hook. The IPC socket created by the tsx CLI is restricted in this environment. One replay exited 0 and `cmp` verified byte-identical JSON and Markdown.
+- `git diff --check` exited 0.
+
+## T-404 — Limitations
+
+The model stops at care start and uses synthetic independent stage draws, assumed response probabilities and unlimited staff capacity. It covers routine direct referrals. It represents evidence-backed closure and clinician sign-off as an assumed outcome and does not exercise the production closure workflow.
+
+The session's read-only Git metadata blocked branch creation and merging from main. Changes are in the working tree based on main at `489e2a0`. Database, Docker and browser checks were outside the simulation scope. The demo video URL is pending.
+
+### Follow-up verification
+
+The timing headline now reports cumulative care starts among all cases at days 30, 60, 90 and 120, overall and by language. Completer-only timing remains labeled as a conditional statistic. The central sensitivity holds recovery fixed and varies shared stage stall probabilities across 0.5×, 1× and 1.5×. The central CareLoop care-start lead at those scales is 10.6, 16.8 and 21.7 percentage points. These are modeled results under the same assumption warning above.
+
+Lint, server typecheck, simulation and its replay each exited 0. Vitest exited 0 with 472 tests across 26 files. The extra tests cover cumulative shares and the exact zero-stall expectation of 4,000 of 4,000 care starts by day 120 in each arm for the default seed. The generated JSON and Markdown were byte-identical on replay. Branch creation and merging from main succeeded with escalated Git access after the patch was verified. The pre-patch checkpoint was blocked, so the implementation and follow-up are combined.
+
 ## T-601 — Progress
 
 **2026-12-04** — Rewrote the README and limitations statement, added the problem statement and reviewer reading order, documented current test coverage, and reconciled the database design and API route inventory with source. Ready for owner verification.
 
 **2026-12-06** — Pushed `task/T-601-writeup` and checked it out in a fresh GitHub clone. Updated the database test evidence from a new run. Merging local `main` into the task branch reported that it was already up to date.
 
-### D-090 — Use recorded expectations for the demo (T-601)
+### D-093 — Use recorded expectations for the demo (T-601)
 
 The walkthrough uses a new case for review and notification, then switches to seeded CL-1006 for a repeatable overdue referral. Both clock thresholds are expectations from the recorded regression. The coordinator's LEVEL_1 resolution uses a separate run so it cannot reset the timer during the LEVEL_2 demonstration.
 
@@ -1300,7 +1338,7 @@ Known limitations for this task are described in the Progress entries above and 
 
 **2026-12-06** — Added the CI workflow, badge, MIT license with owner placeholder, ignore rules, and reviewer design Q&A. Ready for owner verification.
 
-### D-091 — Run the server suite against a runner-local service (T-701)
+### D-094 — Run the server suite against a runner-local service (T-701)
 
 CI uses the existing server workspace test command and its advisory lock. PostgreSQL runs as a job service with a disposable database, and the production dependency audit is informational.
 
@@ -1316,7 +1354,7 @@ CI uses the existing server workspace test command and its advisory lock. Postgr
 - Confirm the default branch used in the badge and fill in the copyright holder in the MIT license.
 - The seeded browser checkpoint found an Assign owner form on the admin read-only page. The rejected referral stayed visible after a reassignment submission. The README retains the journey verification marker.
 
-### D-092 — Local Docker is the primary hosting path, decided (T-702)
+### D-095 — Local Docker is the primary hosting path, decided (T-702)
 
 **Decision:** Local Docker is the primary hosting path, decided on Day 18
 
@@ -1330,7 +1368,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-093 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
+### D-096 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
 
 **Decision:** Demo pathway is “Adult comprehensive screening, abnormal finding”
 
@@ -1352,13 +1390,13 @@ T-703a completed on `task/T-703a-demo-seed`; merged `main` before implementation
 
 *Next: Owner reviews the seeded workflow and demo-account map; clock advance remains a presentation-stage action.*
 
-### D-094 — T-703a adds demo patient accounts through the existing (T-703a)
+### D-097 — T-703a adds demo patient accounts through the existing (T-703a)
 
 **Decision:** T-703a adds demo patient accounts through the existing seed upsert helper because `POST /patients` is listed in docs/05 but has no mounted implementation
 
 **Reason:** Keeps the requested HTTP demo workflow on real endpoints while reusing the established account/patient upsert for the missing create-patient action; the API contract mismatch is recorded in docs/05
 
-### D-095 — `npm run demo:reset` may destructively reset only a (T-703a)
+### D-098 — `npm run demo:reset` may destructively reset only a (T-703a)
 
 **Decision:** `npm run demo:reset` may destructively reset only a non-production database when `ALLOW_DEMO_RESET=true`; local Compose enables the flag and the script prints the database name first
 
@@ -1376,7 +1414,7 @@ Known limitations for this task are described in the Progress entries above and 
 
 **2026-12-06** — Captured nine seeded demo screenshots and linked them from the README. Ready for owner verification.
 
-### D-096 — Use one case for the two tracker languages (T-704)
+### D-099 — Use one case for the two tracker languages (T-704)
 
 The English and Arabic tracker screenshots show CL-1002 using the same synthetic patient account. The English case list uses the English demo account.
 

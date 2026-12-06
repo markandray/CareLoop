@@ -9,3 +9,4 @@
 7. [07 Testing and validation](07-Testing-and-Validation.md) — How to run tests, what they cover, and what still needs verification.
 8. [08 Assumptions, dependencies, and limitations](08-Assumptions-Dependencies-Limitations.md) — Prototype boundaries and requirements for real deployment.
 9. [09 Design decisions](09-Design-Decisions.md) — Reviewer questions with pointers to the code and tests.
+10. [10 Screening-to-care simulation](10-Simulation.md) — Paired synthetic results, model assumptions, sensitivity and language-group gaps.

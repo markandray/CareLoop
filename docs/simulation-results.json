@@ -1,0 +1,2091 @@
+{
+  "disclaimer": "Synthetic simulation. All probabilities and delays are illustrative assumptions. These results provide no empirical effect estimates or clinical validation.",
+  "seed": 20261206,
+  "size": 4000,
+  "baselineScale": 1,
+  "scenarios": [
+    {
+      "disclaimer": "Synthetic simulation. All probabilities and delays are illustrative assumptions. These results provide no empirical effect estimates or clinical validation.",
+      "scenario": "cautious",
+      "baselineScale": 1,
+      "completerTimingNote": "Among completers only (not comparable between arms: CareLoop includes cases rescued late).",
+      "seed": 20261206,
+      "size": 4000,
+      "horizonDays": 120,
+      "baseline": {
+        "n": 4000,
+        "overall": {
+          "careStartedByDay": {
+            "30": 0.553,
+            "60": 0.5685,
+            "90": 0.5685,
+            "120": 0.5685
+          },
+          "completedCareShare": 0.5685,
+          "documentedOutcomeShare": 0.5685,
+          "unresolvedShare": 0.4315,
+          "acknowledgementShare": 0.72125,
+          "attendanceShare": 0.596,
+          "medianCareDays": 16.291666666666668,
+          "p90CareDays": 21.25,
+          "stallsByStage": {
+            "review": 151,
+            "notify": 330,
+            "acknowledge": 682,
+            "referralAcceptance": 511,
+            "scheduling": 293,
+            "attendance": 423,
+            "careStart": 112
+          },
+          "closuresByReason": {
+            "PATIENT_DECLINED": 0,
+            "UNREACHABLE_AFTER_ATTEMPTS": 0,
+            "TRANSFERRED_OUT": 0
+          },
+          "timelyDetectionShare": null
+        },
+        "byLanguage": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.579116835326587,
+                "60": 0.5979760809567617,
+                "90": 0.5979760809567617,
+                "120": 0.5979760809567617
+              },
+              "completedCareShare": 0.5979760809567617,
+              "documentedOutcomeShare": 0.5979760809567617,
+              "unresolvedShare": 0.40202391904323825,
+              "acknowledgementShare": 0.7681692732290708,
+              "attendanceShare": 0.624655013799448,
+              "medianCareDays": 16.3125,
+              "p90CareDays": 21.462500000000006,
+              "stallsByStage": {
+                "review": 74,
+                "notify": 156,
+                "acknowledge": 299,
+                "referralAcceptance": 290,
+                "scheduling": 172,
+                "attendance": 178,
+                "careStart": 60
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.5315126050420168,
+                "60": 0.542016806722689,
+                "90": 0.542016806722689,
+                "120": 0.542016806722689
+              },
+              "completedCareShare": 0.542016806722689,
+              "documentedOutcomeShare": 0.542016806722689,
+              "unresolvedShare": 0.4579831932773109,
+              "acknowledgementShare": 0.677170868347339,
+              "attendanceShare": 0.5707282913165266,
+              "medianCareDays": 16.208333333333332,
+              "p90CareDays": 20.76666666666667,
+              "stallsByStage": {
+                "review": 61,
+                "notify": 128,
+                "acknowledge": 285,
+                "referralAcceptance": 178,
+                "scheduling": 95,
+                "attendance": 177,
+                "careStart": 41
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.48743718592964824,
+                "60": 0.5025125628140703,
+                "90": 0.5025125628140703,
+                "120": 0.5025125628140703
+              },
+              "completedCareShare": 0.5025125628140703,
+              "documentedOutcomeShare": 0.5025125628140703,
+              "unresolvedShare": 0.49748743718592964,
+              "acknowledgementShare": 0.6231155778894473,
+              "attendanceShare": 0.5301507537688442,
+              "medianCareDays": 16.458333333333336,
+              "p90CareDays": 21.833333333333332,
+              "stallsByStage": {
+                "review": 16,
+                "notify": 46,
+                "acknowledge": 98,
+                "referralAcceptance": 43,
+                "scheduling": 26,
+                "attendance": 68,
+                "careStart": 11
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          }
+        ],
+        "fairness": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.5979760809567617,
+                "gap": 0.029476080956761685
+              },
+              "documentedOutcomeShare": {
+                "value": 0.5979760809567617,
+                "gap": 0.029476080956761685
+              },
+              "unresolvedShare": {
+                "value": 0.40202391904323825,
+                "gap": -0.02947608095676174
+              },
+              "acknowledgementShare": {
+                "value": 0.7681692732290708,
+                "gap": 0.04691927322907086
+              },
+              "attendanceShare": {
+                "value": 0.624655013799448,
+                "gap": 0.028655013799448015
+              },
+              "medianCareDays": {
+                "value": 16.3125,
+                "gap": 0.02083333333333215
+              },
+              "p90CareDays": {
+                "value": 21.462500000000006,
+                "gap": 0.21250000000000568
+              }
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.542016806722689,
+                "gap": -0.026483193277310968
+              },
+              "documentedOutcomeShare": {
+                "value": 0.542016806722689,
+                "gap": -0.026483193277310968
+              },
+              "unresolvedShare": {
+                "value": 0.4579831932773109,
+                "gap": 0.026483193277310912
+              },
+              "acknowledgementShare": {
+                "value": 0.677170868347339,
+                "gap": -0.044079131652660974
+              },
+              "attendanceShare": {
+                "value": 0.5707282913165266,
+                "gap": -0.025271708683473393
+              },
+              "medianCareDays": {
+                "value": 16.208333333333332,
+                "gap": -0.0833333333333357
+              },
+              "p90CareDays": {
+                "value": 20.76666666666667,
+                "gap": -0.48333333333333073
+              }
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.5025125628140703,
+                "gap": -0.0659874371859297
+              },
+              "documentedOutcomeShare": {
+                "value": 0.5025125628140703,
+                "gap": -0.0659874371859297
+              },
+              "unresolvedShare": {
+                "value": 0.49748743718592964,
+                "gap": 0.06598743718592964
+              },
+              "acknowledgementShare": {
+                "value": 0.6231155778894473,
+                "gap": -0.09813442211055268
+              },
+              "attendanceShare": {
+                "value": 0.5301507537688442,
+                "gap": -0.06584924623115573
+              },
+              "medianCareDays": {
+                "value": 16.458333333333336,
+                "gap": 0.16666666666666785
+              },
+              "p90CareDays": {
+                "value": 21.833333333333332,
+                "gap": 0.5833333333333321
+              }
+            }
+          }
+        ]
+      },
+      "careLoop": {
+        "n": 4000,
+        "overall": {
+          "careStartedByDay": {
+            "30": 0.624,
+            "60": 0.64925,
+            "90": 0.64925,
+            "120": 0.64925
+          },
+          "completedCareShare": 0.64925,
+          "documentedOutcomeShare": 0.76375,
+          "unresolvedShare": 0.23625,
+          "acknowledgementShare": 0.77825,
+          "attendanceShare": 0.6735,
+          "medianCareDays": 16.708333333333332,
+          "p90CareDays": 23.666666666666668,
+          "stallsByStage": {
+            "review": 151,
+            "notify": 331,
+            "acknowledge": 702,
+            "referralAcceptance": 531,
+            "scheduling": 310,
+            "attendance": 465,
+            "careStart": 129
+          },
+          "closuresByReason": {
+            "PATIENT_DECLINED": 193,
+            "UNREACHABLE_AFTER_ATTEMPTS": 131,
+            "TRANSFERRED_OUT": 134
+          },
+          "timelyDetectionShare": 1
+        },
+        "byLanguage": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.6448942042318307,
+                "60": 0.672493100275989,
+                "90": 0.672493100275989,
+                "120": 0.672493100275989
+              },
+              "completedCareShare": 0.672493100275989,
+              "documentedOutcomeShare": 0.7865685372585096,
+              "unresolvedShare": 0.21343146274149033,
+              "acknowledgementShare": 0.8173873045078197,
+              "attendanceShare": 0.6991720331186753,
+              "medianCareDays": 16.708333333333332,
+              "p90CareDays": 23.666666666666668,
+              "stallsByStage": {
+                "review": 74,
+                "notify": 156,
+                "acknowledge": 306,
+                "referralAcceptance": 300,
+                "scheduling": 185,
+                "attendance": 192,
+                "careStart": 68
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 113,
+                "UNREACHABLE_AFTER_ATTEMPTS": 66,
+                "TRANSFERRED_OUT": 69
+              },
+              "timelyDetectionShare": 1
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.6064425770308123,
+                "60": 0.6274509803921569,
+                "90": 0.6274509803921569,
+                "120": 0.6274509803921569
+              },
+              "completedCareShare": 0.6274509803921569,
+              "documentedOutcomeShare": 0.7429971988795518,
+              "unresolvedShare": 0.25700280112044815,
+              "acknowledgementShare": 0.7408963585434174,
+              "attendanceShare": 0.6498599439775911,
+              "medianCareDays": 16.625,
+              "p90CareDays": 23.458333333333332,
+              "stallsByStage": {
+                "review": 61,
+                "notify": 129,
+                "acknowledge": 293,
+                "referralAcceptance": 185,
+                "scheduling": 97,
+                "attendance": 196,
+                "careStart": 46
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 63,
+                "UNREACHABLE_AFTER_ATTEMPTS": 54,
+                "TRANSFERRED_OUT": 48
+              },
+              "timelyDetectionShare": 1
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.5728643216080402,
+                "60": 0.6005025125628141,
+                "90": 0.6005025125628141,
+                "120": 0.6005025125628141
+              },
+              "completedCareShare": 0.6005025125628141,
+              "documentedOutcomeShare": 0.7135678391959799,
+              "unresolvedShare": 0.2864321608040201,
+              "acknowledgementShare": 0.6984924623115578,
+              "attendanceShare": 0.6180904522613065,
+              "medianCareDays": 16.75,
+              "p90CareDays": 24.875,
+              "stallsByStage": {
+                "review": 16,
+                "notify": 46,
+                "acknowledge": 103,
+                "referralAcceptance": 46,
+                "scheduling": 28,
+                "attendance": 77,
+                "careStart": 15
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 17,
+                "UNREACHABLE_AFTER_ATTEMPTS": 11,
+                "TRANSFERRED_OUT": 17
+              },
+              "timelyDetectionShare": 1
+            }
+          }
+        ],
+        "fairness": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.672493100275989,
+                "gap": 0.02324310027598897
+              },
+              "documentedOutcomeShare": {
+                "value": 0.7865685372585096,
+                "gap": 0.022818537258509575
+              },
+              "unresolvedShare": {
+                "value": 0.21343146274149033,
+                "gap": -0.022818537258509658
+              },
+              "acknowledgementShare": {
+                "value": 0.8173873045078197,
+                "gap": 0.039137304507819715
+              },
+              "attendanceShare": {
+                "value": 0.6991720331186753,
+                "gap": 0.025672033118675275
+              },
+              "medianCareDays": {
+                "value": 16.708333333333332,
+                "gap": 0
+              },
+              "p90CareDays": {
+                "value": 23.666666666666668,
+                "gap": 0
+              },
+              "timelyDetectionShare": {
+                "value": 1,
+                "gap": 0
+              }
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.6274509803921569,
+                "gap": -0.02179901960784314
+              },
+              "documentedOutcomeShare": {
+                "value": 0.7429971988795518,
+                "gap": -0.020752801120448194
+              },
+              "unresolvedShare": {
+                "value": 0.25700280112044815,
+                "gap": 0.020752801120448167
+              },
+              "acknowledgementShare": {
+                "value": 0.7408963585434174,
+                "gap": -0.0373536414565826
+              },
+              "attendanceShare": {
+                "value": 0.6498599439775911,
+                "gap": -0.02364005602240893
+              },
+              "medianCareDays": {
+                "value": 16.625,
+                "gap": -0.08333333333333215
+              },
+              "p90CareDays": {
+                "value": 23.458333333333332,
+                "gap": -0.2083333333333357
+              },
+              "timelyDetectionShare": {
+                "value": 1,
+                "gap": 0
+              }
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.6005025125628141,
+                "gap": -0.04874748743718593
+              },
+              "documentedOutcomeShare": {
+                "value": 0.7135678391959799,
+                "gap": -0.05018216080402016
+              },
+              "unresolvedShare": {
+                "value": 0.2864321608040201,
+                "gap": 0.05018216080402013
+              },
+              "acknowledgementShare": {
+                "value": 0.6984924623115578,
+                "gap": -0.07975753768844218
+              },
+              "attendanceShare": {
+                "value": 0.6180904522613065,
+                "gap": -0.05540954773869344
+              },
+              "medianCareDays": {
+                "value": 16.75,
+                "gap": 0.04166666666666785
+              },
+              "p90CareDays": {
+                "value": 24.875,
+                "gap": 1.2083333333333321
+              },
+              "timelyDetectionShare": {
+                "value": 1,
+                "gap": 0
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "disclaimer": "Synthetic simulation. All probabilities and delays are illustrative assumptions. These results provide no empirical effect estimates or clinical validation.",
+      "scenario": "central",
+      "baselineScale": 1,
+      "completerTimingNote": "Among completers only (not comparable between arms: CareLoop includes cases rescued late).",
+      "seed": 20261206,
+      "size": 4000,
+      "horizonDays": 120,
+      "baseline": {
+        "n": 4000,
+        "overall": {
+          "careStartedByDay": {
+            "30": 0.553,
+            "60": 0.5685,
+            "90": 0.5685,
+            "120": 0.5685
+          },
+          "completedCareShare": 0.5685,
+          "documentedOutcomeShare": 0.5685,
+          "unresolvedShare": 0.4315,
+          "acknowledgementShare": 0.72125,
+          "attendanceShare": 0.596,
+          "medianCareDays": 16.291666666666668,
+          "p90CareDays": 21.25,
+          "stallsByStage": {
+            "review": 151,
+            "notify": 330,
+            "acknowledge": 682,
+            "referralAcceptance": 511,
+            "scheduling": 293,
+            "attendance": 423,
+            "careStart": 112
+          },
+          "closuresByReason": {
+            "PATIENT_DECLINED": 0,
+            "UNREACHABLE_AFTER_ATTEMPTS": 0,
+            "TRANSFERRED_OUT": 0
+          },
+          "timelyDetectionShare": null
+        },
+        "byLanguage": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.579116835326587,
+                "60": 0.5979760809567617,
+                "90": 0.5979760809567617,
+                "120": 0.5979760809567617
+              },
+              "completedCareShare": 0.5979760809567617,
+              "documentedOutcomeShare": 0.5979760809567617,
+              "unresolvedShare": 0.40202391904323825,
+              "acknowledgementShare": 0.7681692732290708,
+              "attendanceShare": 0.624655013799448,
+              "medianCareDays": 16.3125,
+              "p90CareDays": 21.462500000000006,
+              "stallsByStage": {
+                "review": 74,
+                "notify": 156,
+                "acknowledge": 299,
+                "referralAcceptance": 290,
+                "scheduling": 172,
+                "attendance": 178,
+                "careStart": 60
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.5315126050420168,
+                "60": 0.542016806722689,
+                "90": 0.542016806722689,
+                "120": 0.542016806722689
+              },
+              "completedCareShare": 0.542016806722689,
+              "documentedOutcomeShare": 0.542016806722689,
+              "unresolvedShare": 0.4579831932773109,
+              "acknowledgementShare": 0.677170868347339,
+              "attendanceShare": 0.5707282913165266,
+              "medianCareDays": 16.208333333333332,
+              "p90CareDays": 20.76666666666667,
+              "stallsByStage": {
+                "review": 61,
+                "notify": 128,
+                "acknowledge": 285,
+                "referralAcceptance": 178,
+                "scheduling": 95,
+                "attendance": 177,
+                "careStart": 41
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.48743718592964824,
+                "60": 0.5025125628140703,
+                "90": 0.5025125628140703,
+                "120": 0.5025125628140703
+              },
+              "completedCareShare": 0.5025125628140703,
+              "documentedOutcomeShare": 0.5025125628140703,
+              "unresolvedShare": 0.49748743718592964,
+              "acknowledgementShare": 0.6231155778894473,
+              "attendanceShare": 0.5301507537688442,
+              "medianCareDays": 16.458333333333336,
+              "p90CareDays": 21.833333333333332,
+              "stallsByStage": {
+                "review": 16,
+                "notify": 46,
+                "acknowledge": 98,
+                "referralAcceptance": 43,
+                "scheduling": 26,
+                "attendance": 68,
+                "careStart": 11
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          }
+        ],
+        "fairness": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.5979760809567617,
+                "gap": 0.029476080956761685
+              },
+              "documentedOutcomeShare": {
+                "value": 0.5979760809567617,
+                "gap": 0.029476080956761685
+              },
+              "unresolvedShare": {
+                "value": 0.40202391904323825,
+                "gap": -0.02947608095676174
+              },
+              "acknowledgementShare": {
+                "value": 0.7681692732290708,
+                "gap": 0.04691927322907086
+              },
+              "attendanceShare": {
+                "value": 0.624655013799448,
+                "gap": 0.028655013799448015
+              },
+              "medianCareDays": {
+                "value": 16.3125,
+                "gap": 0.02083333333333215
+              },
+              "p90CareDays": {
+                "value": 21.462500000000006,
+                "gap": 0.21250000000000568
+              }
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.542016806722689,
+                "gap": -0.026483193277310968
+              },
+              "documentedOutcomeShare": {
+                "value": 0.542016806722689,
+                "gap": -0.026483193277310968
+              },
+              "unresolvedShare": {
+                "value": 0.4579831932773109,
+                "gap": 0.026483193277310912
+              },
+              "acknowledgementShare": {
+                "value": 0.677170868347339,
+                "gap": -0.044079131652660974
+              },
+              "attendanceShare": {
+                "value": 0.5707282913165266,
+                "gap": -0.025271708683473393
+              },
+              "medianCareDays": {
+                "value": 16.208333333333332,
+                "gap": -0.0833333333333357
+              },
+              "p90CareDays": {
+                "value": 20.76666666666667,
+                "gap": -0.48333333333333073
+              }
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.5025125628140703,
+                "gap": -0.0659874371859297
+              },
+              "documentedOutcomeShare": {
+                "value": 0.5025125628140703,
+                "gap": -0.0659874371859297
+              },
+              "unresolvedShare": {
+                "value": 0.49748743718592964,
+                "gap": 0.06598743718592964
+              },
+              "acknowledgementShare": {
+                "value": 0.6231155778894473,
+                "gap": -0.09813442211055268
+              },
+              "attendanceShare": {
+                "value": 0.5301507537688442,
+                "gap": -0.06584924623115573
+              },
+              "medianCareDays": {
+                "value": 16.458333333333336,
+                "gap": 0.16666666666666785
+              },
+              "p90CareDays": {
+                "value": 21.833333333333332,
+                "gap": 0.5833333333333321
+              }
+            }
+          }
+        ]
+      },
+      "careLoop": {
+        "n": 4000,
+        "overall": {
+          "careStartedByDay": {
+            "30": 0.69975,
+            "60": 0.73625,
+            "90": 0.73625,
+            "120": 0.73625
+          },
+          "completedCareShare": 0.73625,
+          "documentedOutcomeShare": 0.82,
+          "unresolvedShare": 0.18,
+          "acknowledgementShare": 0.84025,
+          "attendanceShare": 0.75475,
+          "medianCareDays": 17.125,
+          "p90CareDays": 24.916666666666668,
+          "stallsByStage": {
+            "review": 151,
+            "notify": 332,
+            "acknowledge": 731,
+            "referralAcceptance": 546,
+            "scheduling": 331,
+            "attendance": 501,
+            "careStart": 146
+          },
+          "closuresByReason": {
+            "PATIENT_DECLINED": 142,
+            "UNREACHABLE_AFTER_ATTEMPTS": 95,
+            "TRANSFERRED_OUT": 98
+          },
+          "timelyDetectionShare": 1
+        },
+        "byLanguage": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.7175712971481141,
+                "60": 0.7552897884084636,
+                "90": 0.7552897884084636,
+                "120": 0.7552897884084636
+              },
+              "completedCareShare": 0.7552897884084636,
+              "documentedOutcomeShare": 0.8362465501379944,
+              "unresolvedShare": 0.16375344986200552,
+              "acknowledgementShare": 0.8666053357865685,
+              "attendanceShare": 0.7746090156393745,
+              "medianCareDays": 17.1875,
+              "p90CareDays": 24.77916666666668,
+              "stallsByStage": {
+                "review": 74,
+                "notify": 156,
+                "acknowledge": 316,
+                "referralAcceptance": 305,
+                "scheduling": 195,
+                "attendance": 206,
+                "careStart": 74
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 77,
+                "UNREACHABLE_AFTER_ATTEMPTS": 44,
+                "TRANSFERRED_OUT": 55
+              },
+              "timelyDetectionShare": 1
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.6890756302521008,
+                "60": 0.7240896358543417,
+                "90": 0.7240896358543417,
+                "120": 0.7240896358543417
+              },
+              "completedCareShare": 0.7240896358543417,
+              "documentedOutcomeShare": 0.8081232492997199,
+              "unresolvedShare": 0.19187675070028012,
+              "acknowledgementShare": 0.8158263305322129,
+              "attendanceShare": 0.7429971988795518,
+              "medianCareDays": 17.125,
+              "p90CareDays": 25.020833333333343,
+              "stallsByStage": {
+                "review": 61,
+                "notify": 130,
+                "acknowledge": 305,
+                "referralAcceptance": 194,
+                "scheduling": 106,
+                "attendance": 216,
+                "careStart": 56
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 50,
+                "UNREACHABLE_AFTER_ATTEMPTS": 41,
+                "TRANSFERRED_OUT": 29
+              },
+              "timelyDetectionShare": 1
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.6407035175879398,
+                "60": 0.6758793969849246,
+                "90": 0.6758793969849246,
+                "120": 0.6758793969849246
+              },
+              "completedCareShare": 0.6758793969849246,
+              "documentedOutcomeShare": 0.7738693467336684,
+              "unresolvedShare": 0.22613065326633167,
+              "acknowledgementShare": 0.7839195979899497,
+              "attendanceShare": 0.6884422110552764,
+              "medianCareDays": 17.083333333333332,
+              "p90CareDays": 26.6,
+              "stallsByStage": {
+                "review": 16,
+                "notify": 46,
+                "acknowledge": 110,
+                "referralAcceptance": 47,
+                "scheduling": 30,
+                "attendance": 79,
+                "careStart": 16
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 15,
+                "UNREACHABLE_AFTER_ATTEMPTS": 10,
+                "TRANSFERRED_OUT": 14
+              },
+              "timelyDetectionShare": 1
+            }
+          }
+        ],
+        "fairness": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.7552897884084636,
+                "gap": 0.019039788408463654
+              },
+              "documentedOutcomeShare": {
+                "value": 0.8362465501379944,
+                "gap": 0.016246550137994475
+              },
+              "unresolvedShare": {
+                "value": 0.16375344986200552,
+                "gap": -0.016246550137994475
+              },
+              "acknowledgementShare": {
+                "value": 0.8666053357865685,
+                "gap": 0.026355335786568457
+              },
+              "attendanceShare": {
+                "value": 0.7746090156393745,
+                "gap": 0.019859015639374422
+              },
+              "medianCareDays": {
+                "value": 17.1875,
+                "gap": 0.0625
+              },
+              "p90CareDays": {
+                "value": 24.77916666666668,
+                "gap": -0.13749999999998863
+              },
+              "timelyDetectionShare": {
+                "value": 1,
+                "gap": 0
+              }
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.7240896358543417,
+                "gap": -0.012160364145658242
+              },
+              "documentedOutcomeShare": {
+                "value": 0.8081232492997199,
+                "gap": -0.011876750700280048
+              },
+              "unresolvedShare": {
+                "value": 0.19187675070028012,
+                "gap": 0.011876750700280131
+              },
+              "acknowledgementShare": {
+                "value": 0.8158263305322129,
+                "gap": -0.02442366946778718
+              },
+              "attendanceShare": {
+                "value": 0.7429971988795518,
+                "gap": -0.011752801120448186
+              },
+              "medianCareDays": {
+                "value": 17.125,
+                "gap": 0
+              },
+              "p90CareDays": {
+                "value": 25.020833333333343,
+                "gap": 0.10416666666667496
+              },
+              "timelyDetectionShare": {
+                "value": 1,
+                "gap": 0
+              }
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.6758793969849246,
+                "gap": -0.06037060301507535
+              },
+              "documentedOutcomeShare": {
+                "value": 0.7738693467336684,
+                "gap": -0.04613065326633159
+              },
+              "unresolvedShare": {
+                "value": 0.22613065326633167,
+                "gap": 0.04613065326633167
+              },
+              "acknowledgementShare": {
+                "value": 0.7839195979899497,
+                "gap": -0.05633040201005035
+              },
+              "attendanceShare": {
+                "value": 0.6884422110552764,
+                "gap": -0.06630778894472367
+              },
+              "medianCareDays": {
+                "value": 17.083333333333332,
+                "gap": -0.04166666666666785
+              },
+              "p90CareDays": {
+                "value": 26.6,
+                "gap": 1.6833333333333336
+              },
+              "timelyDetectionShare": {
+                "value": 1,
+                "gap": 0
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "disclaimer": "Synthetic simulation. All probabilities and delays are illustrative assumptions. These results provide no empirical effect estimates or clinical validation.",
+      "scenario": "optimistic",
+      "baselineScale": 1,
+      "completerTimingNote": "Among completers only (not comparable between arms: CareLoop includes cases rescued late).",
+      "seed": 20261206,
+      "size": 4000,
+      "horizonDays": 120,
+      "baseline": {
+        "n": 4000,
+        "overall": {
+          "careStartedByDay": {
+            "30": 0.553,
+            "60": 0.5685,
+            "90": 0.5685,
+            "120": 0.5685
+          },
+          "completedCareShare": 0.5685,
+          "documentedOutcomeShare": 0.5685,
+          "unresolvedShare": 0.4315,
+          "acknowledgementShare": 0.72125,
+          "attendanceShare": 0.596,
+          "medianCareDays": 16.291666666666668,
+          "p90CareDays": 21.25,
+          "stallsByStage": {
+            "review": 151,
+            "notify": 330,
+            "acknowledge": 682,
+            "referralAcceptance": 511,
+            "scheduling": 293,
+            "attendance": 423,
+            "careStart": 112
+          },
+          "closuresByReason": {
+            "PATIENT_DECLINED": 0,
+            "UNREACHABLE_AFTER_ATTEMPTS": 0,
+            "TRANSFERRED_OUT": 0
+          },
+          "timelyDetectionShare": null
+        },
+        "byLanguage": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.579116835326587,
+                "60": 0.5979760809567617,
+                "90": 0.5979760809567617,
+                "120": 0.5979760809567617
+              },
+              "completedCareShare": 0.5979760809567617,
+              "documentedOutcomeShare": 0.5979760809567617,
+              "unresolvedShare": 0.40202391904323825,
+              "acknowledgementShare": 0.7681692732290708,
+              "attendanceShare": 0.624655013799448,
+              "medianCareDays": 16.3125,
+              "p90CareDays": 21.462500000000006,
+              "stallsByStage": {
+                "review": 74,
+                "notify": 156,
+                "acknowledge": 299,
+                "referralAcceptance": 290,
+                "scheduling": 172,
+                "attendance": 178,
+                "careStart": 60
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.5315126050420168,
+                "60": 0.542016806722689,
+                "90": 0.542016806722689,
+                "120": 0.542016806722689
+              },
+              "completedCareShare": 0.542016806722689,
+              "documentedOutcomeShare": 0.542016806722689,
+              "unresolvedShare": 0.4579831932773109,
+              "acknowledgementShare": 0.677170868347339,
+              "attendanceShare": 0.5707282913165266,
+              "medianCareDays": 16.208333333333332,
+              "p90CareDays": 20.76666666666667,
+              "stallsByStage": {
+                "review": 61,
+                "notify": 128,
+                "acknowledge": 285,
+                "referralAcceptance": 178,
+                "scheduling": 95,
+                "attendance": 177,
+                "careStart": 41
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.48743718592964824,
+                "60": 0.5025125628140703,
+                "90": 0.5025125628140703,
+                "120": 0.5025125628140703
+              },
+              "completedCareShare": 0.5025125628140703,
+              "documentedOutcomeShare": 0.5025125628140703,
+              "unresolvedShare": 0.49748743718592964,
+              "acknowledgementShare": 0.6231155778894473,
+              "attendanceShare": 0.5301507537688442,
+              "medianCareDays": 16.458333333333336,
+              "p90CareDays": 21.833333333333332,
+              "stallsByStage": {
+                "review": 16,
+                "notify": 46,
+                "acknowledge": 98,
+                "referralAcceptance": 43,
+                "scheduling": 26,
+                "attendance": 68,
+                "careStart": 11
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          }
+        ],
+        "fairness": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.5979760809567617,
+                "gap": 0.029476080956761685
+              },
+              "documentedOutcomeShare": {
+                "value": 0.5979760809567617,
+                "gap": 0.029476080956761685
+              },
+              "unresolvedShare": {
+                "value": 0.40202391904323825,
+                "gap": -0.02947608095676174
+              },
+              "acknowledgementShare": {
+                "value": 0.7681692732290708,
+                "gap": 0.04691927322907086
+              },
+              "attendanceShare": {
+                "value": 0.624655013799448,
+                "gap": 0.028655013799448015
+              },
+              "medianCareDays": {
+                "value": 16.3125,
+                "gap": 0.02083333333333215
+              },
+              "p90CareDays": {
+                "value": 21.462500000000006,
+                "gap": 0.21250000000000568
+              }
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.542016806722689,
+                "gap": -0.026483193277310968
+              },
+              "documentedOutcomeShare": {
+                "value": 0.542016806722689,
+                "gap": -0.026483193277310968
+              },
+              "unresolvedShare": {
+                "value": 0.4579831932773109,
+                "gap": 0.026483193277310912
+              },
+              "acknowledgementShare": {
+                "value": 0.677170868347339,
+                "gap": -0.044079131652660974
+              },
+              "attendanceShare": {
+                "value": 0.5707282913165266,
+                "gap": -0.025271708683473393
+              },
+              "medianCareDays": {
+                "value": 16.208333333333332,
+                "gap": -0.0833333333333357
+              },
+              "p90CareDays": {
+                "value": 20.76666666666667,
+                "gap": -0.48333333333333073
+              }
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.5025125628140703,
+                "gap": -0.0659874371859297
+              },
+              "documentedOutcomeShare": {
+                "value": 0.5025125628140703,
+                "gap": -0.0659874371859297
+              },
+              "unresolvedShare": {
+                "value": 0.49748743718592964,
+                "gap": 0.06598743718592964
+              },
+              "acknowledgementShare": {
+                "value": 0.6231155778894473,
+                "gap": -0.09813442211055268
+              },
+              "attendanceShare": {
+                "value": 0.5301507537688442,
+                "gap": -0.06584924623115573
+              },
+              "medianCareDays": {
+                "value": 16.458333333333336,
+                "gap": 0.16666666666666785
+              },
+              "p90CareDays": {
+                "value": 21.833333333333332,
+                "gap": 0.5833333333333321
+              }
+            }
+          }
+        ]
+      },
+      "careLoop": {
+        "n": 4000,
+        "overall": {
+          "careStartedByDay": {
+            "30": 0.7745,
+            "60": 0.81775,
+            "90": 0.81775,
+            "120": 0.81775
+          },
+          "completedCareShare": 0.81775,
+          "documentedOutcomeShare": 0.8745,
+          "unresolvedShare": 0.1255,
+          "acknowledgementShare": 0.88975,
+          "attendanceShare": 0.832,
+          "medianCareDays": 17.458333333333332,
+          "p90CareDays": 25.291666666666668,
+          "stallsByStage": {
+            "review": 151,
+            "notify": 339,
+            "acknowledge": 750,
+            "referralAcceptance": 555,
+            "scheduling": 343,
+            "attendance": 529,
+            "careStart": 163
+          },
+          "closuresByReason": {
+            "PATIENT_DECLINED": 99,
+            "UNREACHABLE_AFTER_ATTEMPTS": 58,
+            "TRANSFERRED_OUT": 70
+          },
+          "timelyDetectionShare": 1
+        },
+        "byLanguage": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.7828886844526219,
+                "60": 0.828426862925483,
+                "90": 0.828426862925483,
+                "120": 0.828426862925483
+              },
+              "completedCareShare": 0.828426862925483,
+              "documentedOutcomeShare": 0.8845446182152714,
+              "unresolvedShare": 0.11545538178472861,
+              "acknowledgementShare": 0.9112235510579577,
+              "attendanceShare": 0.844066237350506,
+              "medianCareDays": 17.541666666666668,
+              "p90CareDays": 24.958333333333332,
+              "stallsByStage": {
+                "review": 74,
+                "notify": 160,
+                "acknowledge": 323,
+                "referralAcceptance": 310,
+                "scheduling": 201,
+                "attendance": 219,
+                "careStart": 81
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 53,
+                "UNREACHABLE_AFTER_ATTEMPTS": 27,
+                "TRANSFERRED_OUT": 42
+              },
+              "timelyDetectionShare": 1
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.7738095238095238,
+                "60": 0.8144257703081232,
+                "90": 0.8144257703081232,
+                "120": 0.8144257703081232
+              },
+              "completedCareShare": 0.8144257703081232,
+              "documentedOutcomeShare": 0.8683473389355743,
+              "unresolvedShare": 0.13165266106442577,
+              "acknowledgementShare": 0.8634453781512605,
+              "attendanceShare": 0.8270308123249299,
+              "medianCareDays": 17.375,
+              "p90CareDays": 25.291666666666668,
+              "stallsByStage": {
+                "review": 61,
+                "notify": 131,
+                "acknowledge": 312,
+                "referralAcceptance": 197,
+                "scheduling": 111,
+                "attendance": 226,
+                "careStart": 62
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 34,
+                "UNREACHABLE_AFTER_ATTEMPTS": 25,
+                "TRANSFERRED_OUT": 18
+              },
+              "timelyDetectionShare": 1
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.7311557788944724,
+                "60": 0.7713567839195979,
+                "90": 0.7713567839195979,
+                "120": 0.7713567839195979
+              },
+              "completedCareShare": 0.7713567839195979,
+              "documentedOutcomeShare": 0.8417085427135679,
+              "unresolvedShare": 0.15829145728643215,
+              "acknowledgementShare": 0.8668341708542714,
+              "attendanceShare": 0.7839195979899497,
+              "medianCareDays": 17.458333333333332,
+              "p90CareDays": 26.08333333333334,
+              "stallsByStage": {
+                "review": 16,
+                "notify": 48,
+                "acknowledge": 115,
+                "referralAcceptance": 48,
+                "scheduling": 31,
+                "attendance": 84,
+                "careStart": 20
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 12,
+                "UNREACHABLE_AFTER_ATTEMPTS": 6,
+                "TRANSFERRED_OUT": 10
+              },
+              "timelyDetectionShare": 1
+            }
+          }
+        ],
+        "fairness": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.828426862925483,
+                "gap": 0.010676862925482977
+              },
+              "documentedOutcomeShare": {
+                "value": 0.8845446182152714,
+                "gap": 0.010044618215271361
+              },
+              "unresolvedShare": {
+                "value": 0.11545538178472861,
+                "gap": -0.01004461821527139
+              },
+              "acknowledgementShare": {
+                "value": 0.9112235510579577,
+                "gap": 0.021473551057957674
+              },
+              "attendanceShare": {
+                "value": 0.844066237350506,
+                "gap": 0.012066237350506048
+              },
+              "medianCareDays": {
+                "value": 17.541666666666668,
+                "gap": 0.0833333333333357
+              },
+              "p90CareDays": {
+                "value": 24.958333333333332,
+                "gap": -0.3333333333333357
+              },
+              "timelyDetectionShare": {
+                "value": 1,
+                "gap": 0
+              }
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.8144257703081232,
+                "gap": -0.0033242296918767344
+              },
+              "documentedOutcomeShare": {
+                "value": 0.8683473389355743,
+                "gap": -0.006152661064425802
+              },
+              "unresolvedShare": {
+                "value": 0.13165266106442577,
+                "gap": 0.006152661064425774
+              },
+              "acknowledgementShare": {
+                "value": 0.8634453781512605,
+                "gap": -0.026304621848739496
+              },
+              "attendanceShare": {
+                "value": 0.8270308123249299,
+                "gap": -0.0049691876750700414
+              },
+              "medianCareDays": {
+                "value": 17.375,
+                "gap": -0.08333333333333215
+              },
+              "p90CareDays": {
+                "value": 25.291666666666668,
+                "gap": 0
+              },
+              "timelyDetectionShare": {
+                "value": 1,
+                "gap": 0
+              }
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.7713567839195979,
+                "gap": -0.04639321608040203
+              },
+              "documentedOutcomeShare": {
+                "value": 0.8417085427135679,
+                "gap": -0.03279145728643218
+              },
+              "unresolvedShare": {
+                "value": 0.15829145728643215,
+                "gap": 0.03279145728643215
+              },
+              "acknowledgementShare": {
+                "value": 0.8668341708542714,
+                "gap": -0.02291582914572865
+              },
+              "attendanceShare": {
+                "value": 0.7839195979899497,
+                "gap": -0.04808040201005026
+              },
+              "medianCareDays": {
+                "value": 17.458333333333332,
+                "gap": 0
+              },
+              "p90CareDays": {
+                "value": 26.08333333333334,
+                "gap": 0.7916666666666714
+              },
+              "timelyDetectionShare": {
+                "value": 1,
+                "gap": 0
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "disclaimer": "Synthetic simulation. All probabilities and delays are illustrative assumptions. These results provide no empirical effect estimates or clinical validation.",
+      "scenario": "control",
+      "baselineScale": 1,
+      "completerTimingNote": "Among completers only (not comparable between arms: CareLoop includes cases rescued late).",
+      "seed": 20261206,
+      "size": 4000,
+      "horizonDays": 120,
+      "baseline": {
+        "n": 4000,
+        "overall": {
+          "careStartedByDay": {
+            "30": 0.553,
+            "60": 0.5685,
+            "90": 0.5685,
+            "120": 0.5685
+          },
+          "completedCareShare": 0.5685,
+          "documentedOutcomeShare": 0.5685,
+          "unresolvedShare": 0.4315,
+          "acknowledgementShare": 0.72125,
+          "attendanceShare": 0.596,
+          "medianCareDays": 16.291666666666668,
+          "p90CareDays": 21.25,
+          "stallsByStage": {
+            "review": 151,
+            "notify": 330,
+            "acknowledge": 682,
+            "referralAcceptance": 511,
+            "scheduling": 293,
+            "attendance": 423,
+            "careStart": 112
+          },
+          "closuresByReason": {
+            "PATIENT_DECLINED": 0,
+            "UNREACHABLE_AFTER_ATTEMPTS": 0,
+            "TRANSFERRED_OUT": 0
+          },
+          "timelyDetectionShare": null
+        },
+        "byLanguage": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.579116835326587,
+                "60": 0.5979760809567617,
+                "90": 0.5979760809567617,
+                "120": 0.5979760809567617
+              },
+              "completedCareShare": 0.5979760809567617,
+              "documentedOutcomeShare": 0.5979760809567617,
+              "unresolvedShare": 0.40202391904323825,
+              "acknowledgementShare": 0.7681692732290708,
+              "attendanceShare": 0.624655013799448,
+              "medianCareDays": 16.3125,
+              "p90CareDays": 21.462500000000006,
+              "stallsByStage": {
+                "review": 74,
+                "notify": 156,
+                "acknowledge": 299,
+                "referralAcceptance": 290,
+                "scheduling": 172,
+                "attendance": 178,
+                "careStart": 60
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.5315126050420168,
+                "60": 0.542016806722689,
+                "90": 0.542016806722689,
+                "120": 0.542016806722689
+              },
+              "completedCareShare": 0.542016806722689,
+              "documentedOutcomeShare": 0.542016806722689,
+              "unresolvedShare": 0.4579831932773109,
+              "acknowledgementShare": 0.677170868347339,
+              "attendanceShare": 0.5707282913165266,
+              "medianCareDays": 16.208333333333332,
+              "p90CareDays": 20.76666666666667,
+              "stallsByStage": {
+                "review": 61,
+                "notify": 128,
+                "acknowledge": 285,
+                "referralAcceptance": 178,
+                "scheduling": 95,
+                "attendance": 177,
+                "careStart": 41
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.48743718592964824,
+                "60": 0.5025125628140703,
+                "90": 0.5025125628140703,
+                "120": 0.5025125628140703
+              },
+              "completedCareShare": 0.5025125628140703,
+              "documentedOutcomeShare": 0.5025125628140703,
+              "unresolvedShare": 0.49748743718592964,
+              "acknowledgementShare": 0.6231155778894473,
+              "attendanceShare": 0.5301507537688442,
+              "medianCareDays": 16.458333333333336,
+              "p90CareDays": 21.833333333333332,
+              "stallsByStage": {
+                "review": 16,
+                "notify": 46,
+                "acknowledge": 98,
+                "referralAcceptance": 43,
+                "scheduling": 26,
+                "attendance": 68,
+                "careStart": 11
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          }
+        ],
+        "fairness": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.5979760809567617,
+                "gap": 0.029476080956761685
+              },
+              "documentedOutcomeShare": {
+                "value": 0.5979760809567617,
+                "gap": 0.029476080956761685
+              },
+              "unresolvedShare": {
+                "value": 0.40202391904323825,
+                "gap": -0.02947608095676174
+              },
+              "acknowledgementShare": {
+                "value": 0.7681692732290708,
+                "gap": 0.04691927322907086
+              },
+              "attendanceShare": {
+                "value": 0.624655013799448,
+                "gap": 0.028655013799448015
+              },
+              "medianCareDays": {
+                "value": 16.3125,
+                "gap": 0.02083333333333215
+              },
+              "p90CareDays": {
+                "value": 21.462500000000006,
+                "gap": 0.21250000000000568
+              }
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.542016806722689,
+                "gap": -0.026483193277310968
+              },
+              "documentedOutcomeShare": {
+                "value": 0.542016806722689,
+                "gap": -0.026483193277310968
+              },
+              "unresolvedShare": {
+                "value": 0.4579831932773109,
+                "gap": 0.026483193277310912
+              },
+              "acknowledgementShare": {
+                "value": 0.677170868347339,
+                "gap": -0.044079131652660974
+              },
+              "attendanceShare": {
+                "value": 0.5707282913165266,
+                "gap": -0.025271708683473393
+              },
+              "medianCareDays": {
+                "value": 16.208333333333332,
+                "gap": -0.0833333333333357
+              },
+              "p90CareDays": {
+                "value": 20.76666666666667,
+                "gap": -0.48333333333333073
+              }
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.5025125628140703,
+                "gap": -0.0659874371859297
+              },
+              "documentedOutcomeShare": {
+                "value": 0.5025125628140703,
+                "gap": -0.0659874371859297
+              },
+              "unresolvedShare": {
+                "value": 0.49748743718592964,
+                "gap": 0.06598743718592964
+              },
+              "acknowledgementShare": {
+                "value": 0.6231155778894473,
+                "gap": -0.09813442211055268
+              },
+              "attendanceShare": {
+                "value": 0.5301507537688442,
+                "gap": -0.06584924623115573
+              },
+              "medianCareDays": {
+                "value": 16.458333333333336,
+                "gap": 0.16666666666666785
+              },
+              "p90CareDays": {
+                "value": 21.833333333333332,
+                "gap": 0.5833333333333321
+              }
+            }
+          }
+        ]
+      },
+      "careLoop": {
+        "n": 4000,
+        "overall": {
+          "careStartedByDay": {
+            "30": 0.553,
+            "60": 0.5685,
+            "90": 0.5685,
+            "120": 0.5685
+          },
+          "completedCareShare": 0.5685,
+          "documentedOutcomeShare": 0.5685,
+          "unresolvedShare": 0.4315,
+          "acknowledgementShare": 0.72125,
+          "attendanceShare": 0.596,
+          "medianCareDays": 16.291666666666668,
+          "p90CareDays": 21.25,
+          "stallsByStage": {
+            "review": 151,
+            "notify": 330,
+            "acknowledge": 682,
+            "referralAcceptance": 511,
+            "scheduling": 293,
+            "attendance": 423,
+            "careStart": 112
+          },
+          "closuresByReason": {
+            "PATIENT_DECLINED": 0,
+            "UNREACHABLE_AFTER_ATTEMPTS": 0,
+            "TRANSFERRED_OUT": 0
+          },
+          "timelyDetectionShare": null
+        },
+        "byLanguage": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.579116835326587,
+                "60": 0.5979760809567617,
+                "90": 0.5979760809567617,
+                "120": 0.5979760809567617
+              },
+              "completedCareShare": 0.5979760809567617,
+              "documentedOutcomeShare": 0.5979760809567617,
+              "unresolvedShare": 0.40202391904323825,
+              "acknowledgementShare": 0.7681692732290708,
+              "attendanceShare": 0.624655013799448,
+              "medianCareDays": 16.3125,
+              "p90CareDays": 21.462500000000006,
+              "stallsByStage": {
+                "review": 74,
+                "notify": 156,
+                "acknowledge": 299,
+                "referralAcceptance": 290,
+                "scheduling": 172,
+                "attendance": 178,
+                "careStart": 60
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.5315126050420168,
+                "60": 0.542016806722689,
+                "90": 0.542016806722689,
+                "120": 0.542016806722689
+              },
+              "completedCareShare": 0.542016806722689,
+              "documentedOutcomeShare": 0.542016806722689,
+              "unresolvedShare": 0.4579831932773109,
+              "acknowledgementShare": 0.677170868347339,
+              "attendanceShare": 0.5707282913165266,
+              "medianCareDays": 16.208333333333332,
+              "p90CareDays": 20.76666666666667,
+              "stallsByStage": {
+                "review": 61,
+                "notify": 128,
+                "acknowledge": 285,
+                "referralAcceptance": 178,
+                "scheduling": 95,
+                "attendance": 177,
+                "careStart": 41
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "metrics": {
+              "careStartedByDay": {
+                "30": 0.48743718592964824,
+                "60": 0.5025125628140703,
+                "90": 0.5025125628140703,
+                "120": 0.5025125628140703
+              },
+              "completedCareShare": 0.5025125628140703,
+              "documentedOutcomeShare": 0.5025125628140703,
+              "unresolvedShare": 0.49748743718592964,
+              "acknowledgementShare": 0.6231155778894473,
+              "attendanceShare": 0.5301507537688442,
+              "medianCareDays": 16.458333333333336,
+              "p90CareDays": 21.833333333333332,
+              "stallsByStage": {
+                "review": 16,
+                "notify": 46,
+                "acknowledge": 98,
+                "referralAcceptance": 43,
+                "scheduling": 26,
+                "attendance": 68,
+                "careStart": 11
+              },
+              "closuresByReason": {
+                "PATIENT_DECLINED": 0,
+                "UNREACHABLE_AFTER_ATTEMPTS": 0,
+                "TRANSFERRED_OUT": 0
+              },
+              "timelyDetectionShare": null
+            }
+          }
+        ],
+        "fairness": [
+          {
+            "language": "EN",
+            "n": 2174,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.5979760809567617,
+                "gap": 0.029476080956761685
+              },
+              "documentedOutcomeShare": {
+                "value": 0.5979760809567617,
+                "gap": 0.029476080956761685
+              },
+              "unresolvedShare": {
+                "value": 0.40202391904323825,
+                "gap": -0.02947608095676174
+              },
+              "acknowledgementShare": {
+                "value": 0.7681692732290708,
+                "gap": 0.04691927322907086
+              },
+              "attendanceShare": {
+                "value": 0.624655013799448,
+                "gap": 0.028655013799448015
+              },
+              "medianCareDays": {
+                "value": 16.3125,
+                "gap": 0.02083333333333215
+              },
+              "p90CareDays": {
+                "value": 21.462500000000006,
+                "gap": 0.21250000000000568
+              }
+            }
+          },
+          {
+            "language": "AR",
+            "n": 1428,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.542016806722689,
+                "gap": -0.026483193277310968
+              },
+              "documentedOutcomeShare": {
+                "value": 0.542016806722689,
+                "gap": -0.026483193277310968
+              },
+              "unresolvedShare": {
+                "value": 0.4579831932773109,
+                "gap": 0.026483193277310912
+              },
+              "acknowledgementShare": {
+                "value": 0.677170868347339,
+                "gap": -0.044079131652660974
+              },
+              "attendanceShare": {
+                "value": 0.5707282913165266,
+                "gap": -0.025271708683473393
+              },
+              "medianCareDays": {
+                "value": 16.208333333333332,
+                "gap": -0.0833333333333357
+              },
+              "p90CareDays": {
+                "value": 20.76666666666667,
+                "gap": -0.48333333333333073
+              }
+            }
+          },
+          {
+            "language": "OTHER",
+            "n": 398,
+            "suppressed": false,
+            "outcomes": {
+              "completedCareShare": {
+                "value": 0.5025125628140703,
+                "gap": -0.0659874371859297
+              },
+              "documentedOutcomeShare": {
+                "value": 0.5025125628140703,
+                "gap": -0.0659874371859297
+              },
+              "unresolvedShare": {
+                "value": 0.49748743718592964,
+                "gap": 0.06598743718592964
+              },
+              "acknowledgementShare": {
+                "value": 0.6231155778894473,
+                "gap": -0.09813442211055268
+              },
+              "attendanceShare": {
+                "value": 0.5301507537688442,
+                "gap": -0.06584924623115573
+              },
+              "medianCareDays": {
+                "value": 16.458333333333336,
+                "gap": 0.16666666666666785
+              },
+              "p90CareDays": {
+                "value": 21.833333333333332,
+                "gap": 0.5833333333333321
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "baselineStallSensitivity": [
+    {
+      "baselineScale": 0.5,
+      "baseline": {
+        "completedCareShare": 0.7555,
+        "unresolvedShare": 0.2445
+      },
+      "careLoop": {
+        "completedCareShare": 0.86175,
+        "unresolvedShare": 0.0955
+      }
+    },
+    {
+      "baselineScale": 1,
+      "baseline": {
+        "completedCareShare": 0.5685,
+        "unresolvedShare": 0.4315
+      },
+      "careLoop": {
+        "completedCareShare": 0.73625,
+        "unresolvedShare": 0.18
+      }
+    },
+    {
+      "baselineScale": 1.5,
+      "baseline": {
+        "completedCareShare": 0.42225,
+        "unresolvedShare": 0.57775
+      },
+      "careLoop": {
+        "completedCareShare": 0.639,
+        "unresolvedShare": 0.25025
+      }
+    }
+  ]
+}

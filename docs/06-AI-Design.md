@@ -37,3 +37,7 @@ An LLM could later implement the same `ExplanationProvider.generate(fields, lang
 ## API approval flow
 
 A doctor scoped to the case origin provider saves the structured `ReviewDraftFields` only while the case is `NEW`. Generation validates the bilingual catalog output and persists one template row per language with the canonical SHA-256 input hash. A repeated generation for the unchanged hash returns those rows; a changed draft produces a new pair and preserves older rows as history. Doctors approve each current draft separately. Approval records the injected clock time, actor, immutable case event and audit row. Patient and coordinator reads include only approved rows whose hash matches the present review draft; doctor reads include history with a current/stale flag. `REVIEW_CASE` rechecks both approved language rows against the current hash inside transition fact loading, so editing a draft invalidates prior approvals without deleting them.
+
+## Synthetic cohort simulation
+
+Synthetic simulation. All probabilities and delays are illustrative assumptions. These results provide no empirical effect estimates or clinical validation. The CLI pre-draws a synthetic cohort and gives both arms the same stage delays, stall events and incidental late-rescue chances. The intervention schedules hypothetical staff responses using the routine SLA and time-based escalation configuration. The control disables the intervention. See the [model and results](10-Simulation.md) for the assumptions, scenario sensitivity and language-group outcomes.

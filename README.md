@@ -6,6 +6,33 @@ An actionable screening result can still fail to reach care. After screening, a 
 
 CareLoop is a screening-to-care coordination prototype. It turns each actionable result into a case with one responsible owner and one due date while it is open. A timeline records the handoffs, operational rules flag stalled work, and closure requires documented evidence or authorized clinician sign-off, depending on the reason. The demo uses synthetic records.
 
+## Demo screenshots
+
+- [Login and demo accounts](docs/images/login.jpg)
+- [English case list](docs/images/patient-en-cases.jpg), [English case tracker](docs/images/patient-en-case.jpg), and [Arabic view of the same case](docs/images/patient-ar-case.jpg)
+- [Doctor worklist](docs/images/doctor-worklist.jpg) and [bilingual review](docs/images/doctor-review.jpg)
+- [Coordinator escalation queue](docs/images/coordinator-escalation.jpg) and [blocked workflow action](docs/images/case-blocked-action.jpg)
+- [Admin clock and headline totals](docs/images/admin-clock.jpg)
+
+## Results
+
+> **Synthetic simulation. All probabilities and delays are illustrative assumptions. These results provide no empirical effect estimates or clinical validation.**
+
+Central scenario with 4,000 paired cases observed through day 120 (seed 20261206).
+
+| Outcome | Baseline | CareLoop |
+| --- | ---: | ---: |
+| Care started by day 30 | 55.3% | 70.0% |
+| Care started by day 60 | 56.9% | 73.6% |
+| Care started by day 90 | 56.9% | 73.6% |
+| Care started by day 120 | 56.9% | 73.6% |
+| Documented outcome by day 120 | 56.9% | 82.0% |
+| Unresolved at day 120 | 43.1% | 18.0% |
+
+With the default stall assumptions, CareLoop care starts range from **64.9% to 81.8%** across recovery scenarios. In the central scenario, the modeled care-start advantage is smaller when stalls are half as common (10.6 percentage points) and larger when they are 1.5 times as common (21.7 points).
+
+The zero-recovery control yields identical arms. Reproduce with `npm run simulate`. See the [model, sensitivity scenarios, and language-group results](docs/10-Simulation.md).
+
 ## Features
 
 - Role-scoped workspaces for patients, doctors, coordinators, and admins.
@@ -122,14 +149,6 @@ GitHub Actions runs lint, the build, unit tests, and the database suite on Node.
 | `scripts/` | Documentation generation |
 | `docs/` | Technical write-up, validation evidence and task history |
 
-## Demo screenshots
-
-- [Login and demo accounts](docs/images/login.jpg)
-- [English case list](docs/images/patient-en-cases.jpg), [English case tracker](docs/images/patient-en-case.jpg), and [Arabic view of the same case](docs/images/patient-ar-case.jpg)
-- [Doctor worklist](docs/images/doctor-worklist.jpg) and [bilingual review](docs/images/doctor-review.jpg)
-- [Coordinator escalation queue](docs/images/coordinator-escalation.jpg) and [blocked workflow action](docs/images/case-blocked-action.jpg)
-- [Admin clock and headline totals](docs/images/admin-clock.jpg)
-
 ## Documentation
 
 - [01 Problem statement](docs/01-Problem-Statement.md)
@@ -141,5 +160,6 @@ GitHub Actions runs lint, the build, unit tests, and the database suite on Node.
 - [07 Testing and validation](docs/07-Testing-and-Validation.md)
 - [08 Assumptions, dependencies, and limitations](docs/08-Assumptions-Dependencies-Limitations.md)
 - [09 Design decisions](docs/09-Design-Decisions.md)
+- [10 Screening-to-care simulation](docs/10-Simulation.md)
 - [Reviewer reading order](docs/README.md)
 - [Project log](docs/PROJECT-LOG.md) and [change notes](docs/changes/)

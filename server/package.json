@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "simulate": "node --import tsx src/simulation/run.ts",
     "dev": "tsx watch src/server.ts",
     "build": "npm run generate && tsc -p tsconfig.json",
     "generate": "prisma generate",

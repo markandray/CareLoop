@@ -7,6 +7,8 @@
 - SLA values are illustrative operational targets. The workflow is a proposal for coordinating one adult screening pathway.
 - Notifications use an in-app outbox with simulated channel labels.
 
+- The [paired synthetic simulation](10-Simulation.md) assumes a routine direct-referral pathway and hypothetical staff responses. Synthetic simulation. All probabilities and delays are illustrative assumptions. These results provide no empirical effect estimates or clinical validation.
+
 ## Dependencies
 
 - The Dockerfiles use Node.js 22. The documented local workspace setup uses Node.js 22 or later and npm 10 or later. The root package declares npm workspaces without an engines pin.
@@ -33,7 +35,7 @@
 
 - There is no live lab, hospital, EHR, SMS, email or WhatsApp integration. The seed uses existing synthetic account creation logic. Patient search is mounted, while patient creation has no public route.
 - Contact attempts link to a case and may also link to a referral or appointment. The API derives links and enforces milestone consistency. PostgreSQL foreign keys enforce row existence and leave same-case membership to the API.
-- Dedicated analytics and cohort simulation are unimplemented, including simulation results and language-group metrics. The admin overview derives counts from capped case and attention lists, with supplemental case reads. A future cohort comparison would use assumed probabilities and could only show modeled effects.
+- Dedicated live analytics are unimplemented. The admin overview derives counts from capped case and attention lists, with supplemental case reads. The [simulation](10-Simulation.md) runs independently of that data and assumes no shared capacity. The assumed language stall modifiers produce the modeled language gaps. Narrowing reflects those model assumptions and supplies no evidence of fairness in practice. Synthetic simulation. All probabilities and delays are illustrative assumptions. These results provide no empirical effect estimates or clinical validation.
 
 ### Operations
 
