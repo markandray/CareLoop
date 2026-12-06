@@ -1,5 +1,9 @@
 # CareLoop
 
+[![CI](https://github.com/markandray/CareLoop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/markandray/CareLoop/actions/workflows/ci.yml)
+
+<!-- OWNER TO CONFIRM: main is the intended default branch for the CI badge. -->
+
 An actionable screening result can still fail to reach care. After screening, a patient may need an explanation, a confirmatory result, a referral, or an appointment. Each handoff creates an opportunity for the next action to go unassigned or for a delay to go unnoticed.
 
 CareLoop is a screening-to-care coordination prototype. It turns each actionable result into a case with one responsible owner and one due date while it is open. A timeline records the handoffs, operational rules flag stalled work, and closure requires documented evidence or authorized clinician sign-off, depending on the reason. The demo uses synthetic records.
@@ -97,6 +101,10 @@ docker compose exec -T db createdb -U careloop careloop_test
 npm run test:db
 ```
 
+## Continuous integration
+
+GitHub Actions runs lint, the build, unit tests, and the database suite on Node.js 22. The database suite uses a disposable PostgreSQL 17 service. The production dependency audit reports findings without gating the checks.
+
 ## Project structure
 
 | Path | Purpose |
@@ -117,5 +125,6 @@ npm run test:db
 - [06 Rules and explanation design](docs/06-AI-Design.md)
 - [07 Testing and validation](docs/07-Testing-and-Validation.md)
 - [08 Assumptions, dependencies, and limitations](docs/08-Assumptions-Dependencies-Limitations.md)
+- [09 Design decisions](docs/09-Design-Decisions.md)
 - [Reviewer reading order](docs/README.md)
 - [Project log](docs/PROJECT-LOG.md) and [change notes](docs/changes/)

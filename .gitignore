@@ -7,3 +7,8 @@ dist
 .DS_Store
 *.jar
 *.tsbuildinfo
+build
+.env.*
+!.env.example
+*.log
+Thumbs.db

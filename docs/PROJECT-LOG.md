@@ -1274,7 +1274,27 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-091 — Local Docker is the primary hosting path, decided (T-702)
+## T-701 — Progress
+
+**2026-12-06** — Added the CI workflow, badge, MIT license with owner placeholder, ignore rules, and reviewer design Q&A. Ready for owner verification.
+
+### D-091 — Run the server suite against a runner-local service (T-701)
+
+CI uses the existing server workspace test command and its advisory lock. PostgreSQL runs as a job service with a disposable database, and the production dependency audit is informational.
+
+## T-701 — Tests
+
+- `npm run lint` exited 0.
+- `npm test` exited 0 with 454 passing tests across 23 files.
+- Owner verification commands are `npm run lint` and `npm test`. Check the build and database steps in the GitHub Actions run.
+
+## T-701 — Limitations
+
+- The workflow needs a GitHub Actions run to verify its build and database steps.
+- Confirm the default branch used in the badge and fill in the copyright holder in the MIT license.
+- The seeded browser checkpoint found an Assign owner form on the admin read-only page. The rejected referral stayed visible after a reassignment submission. The README retains the journey verification marker.
+
+### D-092 — Local Docker is the primary hosting path, decided (T-702)
 
 **Decision:** Local Docker is the primary hosting path, decided on Day 18
 
@@ -1288,7 +1308,7 @@ Test evidence for this task is described in the Progress entries above and in `d
 
 Known limitations for this task are described in the Progress entries above and in `docs/08-Assumptions-Dependencies-Limitations.md`.
 
-### D-092 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
+### D-093 — Demo pathway is “Adult comprehensive screening, abnormal finding” (T-703)
 
 **Decision:** Demo pathway is “Adult comprehensive screening, abnormal finding”
 
@@ -1310,13 +1330,13 @@ T-703a completed on `task/T-703a-demo-seed`; merged `main` before implementation
 
 *Next: Owner reviews the seeded workflow and demo-account map; clock advance remains a presentation-stage action.*
 
-### D-093 — T-703a adds demo patient accounts through the existing (T-703a)
+### D-094 — T-703a adds demo patient accounts through the existing (T-703a)
 
 **Decision:** T-703a adds demo patient accounts through the existing seed upsert helper because `POST /patients` is listed in docs/05 but has no mounted implementation
 
 **Reason:** Keeps the requested HTTP demo workflow on real endpoints while reusing the established account/patient upsert for the missing create-patient action; the API contract mismatch is recorded in docs/05
 
-### D-094 — `npm run demo:reset` may destructively reset only a (T-703a)
+### D-095 — `npm run demo:reset` may destructively reset only a (T-703a)
 
 **Decision:** `npm run demo:reset` may destructively reset only a non-production database when `ALLOW_DEMO_RESET=true`; local Compose enables the flag and the script prints the database name first
 

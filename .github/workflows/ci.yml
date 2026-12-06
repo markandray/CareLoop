@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: careloop
+          POSTGRES_PASSWORD: careloop_ci_only
+          POSTGRES_DB: careloop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U careloop -d careloop_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - name: Database suite
+        run: npm run test:db --workspace server
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://careloop:careloop_ci_only@localhost:5432/careloop_test?schema=public
+          JWT_SECRET: careloop_ci_only_placeholder_secret
+          DEMO_PASSWORD: careloop_ci_demo_only
+          CLIENT_ORIGIN: http://localhost:3000
+          DEMO_CONTROLS_ENABLED: 'true'
+          ESCALATION_SWEEP_INTERVAL_MS: '0'
+      - name: Audit production dependencies
+        if: always()
+        continue-on-error: true
+        run: npm audit --omit=dev

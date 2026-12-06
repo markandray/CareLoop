@@ -8,3 +8,4 @@
 6. [05 API reference](05-API-Documentation.md) — Route contracts, authorization, and implementation status.
 7. [07 Testing and validation](07-Testing-and-Validation.md) — How to run tests, what they cover, and what still needs verification.
 8. [08 Assumptions, dependencies, and limitations](08-Assumptions-Dependencies-Limitations.md) — Prototype boundaries and requirements for real deployment.
+9. [09 Design decisions](09-Design-Decisions.md) — Reviewer questions with pointers to the code and tests.
