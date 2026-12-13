@@ -29,7 +29,23 @@
 ### Privacy and security
 
 - The demo accounts panel and shared demo password are public, synthetic-only credentials. Public Next.js environment values can be embedded in browser assets. Hosted production builds must disable the panel and omit the public demo password.
-- Login rate limiting uses in-memory state for a single process. CareLoop has had no independent security audit, and recorded npm audit advisories remain untriaged.
+- Login rate limiting uses in-memory state for a single process. CareLoop has had no independent security audit.
+
+#### Production dependency audit
+
+Production dependency audit (`npm audit --omit=dev`), run on 2026-12-13 after fixes: 7 affected package entries (critical 0, high 6, moderate 1, low 0). npm includes packages affected through a dependency in this count. The lockfile updates Next.js from 15.5.28 to 15.5.29 and clears the image optimizer, Edge cookie and forwarded-response advisories. [SVG optimizer](https://github.com/advisories/GHSA-7qx7-33qx-rqx2), [Edge cookies](https://github.com/advisories/GHSA-f3mh-rxg3-f5g2), [forwarded responses](https://github.com/advisories/GHSA-pc58-hwjq-p385).
+
+| Remaining package | Advisory and exposure assessment |
+|---|---|
+| `zod` | Oversized array validation can exhaust memory. Zod validates API input, including array fields. Express's default JSON body limit constrains individual HTTP payloads. A separate Zod 4 migration should verify shared schemas and API validation behavior. [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). |
+| `deepmerge-ts` | Recursive object merges can exhaust the stack. Prisma pins this dependency for configuration, which CareLoop loads from project configuration and environment. API request JSON has no cyclic object references and does not flow into Prisma configuration. Reassess when Prisma updates its pin. [GHSA-ggr8-5vv4-36mx](https://github.com/advisories/GHSA-ggr8-5vv4-36mx). |
+| `effect` | Template-literal schema matching can stall Node on untrusted input. The pinned copy is used by Prisma configuration. CareLoop uses Zod for request validation and has no request path into Effect's template-literal decoder. Reassess when Prisma updates its pin. [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw). |
+| `@prisma/config`, `prisma` | npm counts both parent packages through the two pinned dependencies above. Prisma CLI runs during generation, migrations and seeding. The non-forced fix left Prisma 6.19.3 and both pins in place. |
+| `postcss` | CSS stringification can allow script injection when untrusted CSS is embedded in HTML. CareLoop compiles repository styles and has no user CSS submission feature. [GHSA-qx2v-qp2m-jg93](https://github.com/advisories/GHSA-qx2v-qp2m-jg93). |
+| `postcss` | Source-map comments in untrusted CSS can trigger local file reads or disclosure. CareLoop accepts no user-supplied CSS or source-map inputs. [GHSA-6g55-p6wh-862q](https://github.com/advisories/GHSA-6g55-p6wh-862q), [GHSA-fxqj-rqcc-2cmp](https://github.com/advisories/GHSA-fxqj-rqcc-2cmp), [GHSA-r28c-9q8g-f849](https://github.com/advisories/GHSA-r28c-9q8g-f849). |
+| `next` | npm still counts Next.js through its pinned PostCSS 8.4.31. npm proposes a Next.js 16 upgrade to replace that pin. Verify that upgrade separately. |
+
+The full install audit also reported development-dependency findings excluded by the production audit. The production totals cover npm's production dependency graph. The local demo containers also install development tools.
 
 ### Data and integration
 
