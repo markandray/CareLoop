@@ -1429,3 +1429,19 @@ The English and Arabic tracker screenshots show CL-1002 using the same synthetic
 - The admin case displayed Assign owner despite the read-only label. CL-1007 continued to display its rejected referral after reassignment was submitted.
 - A demo video remains pending.
 
+## T-705 — Progress
+
+**2026-12-13** — Updated the production lockfile from Next.js 15.5.28 to 15.5.29 and recorded the audit and remaining exposures in docs/08. The follow-up audit reported 7 affected package entries (6 high, 1 moderate). The three Next.js framework advisories cleared. Ready for owner verification.
+
+## T-705 — Tests
+
+- `npm ci`, `npm run lint`, both workspace typechecks after Prisma generation, and `npm run build` exited 0. The first server typecheck exited 2 because the Prisma client had yet to be generated.
+- `npm test` exited 0, with 472 passes. `npm run test:db` exited 0, with 318 passes and 0 failures.
+- Compose rebuild exited 0. The initial API start on a fresh volume preceded migrations, so the first demo reset reached the seed step before the API was available and exited 1. After the migrations applied, the restarted API passed health. The repeat reset exited 0 and seeded 15 cases. Doctor API login returned HTTP 200. Browser sign-in and case detail passed for patient CL-1006 and doctor CL-1002.
+- Owner verification commands are `npm audit --omit=dev`, `npm test`, `npm run test:db`, and the README Quick start.
+
+## T-705 — Limitations
+
+- The remaining audit findings are listed in docs/08. npm's audit action is informational in CI.
+- Browser verification covered two role sign-ins and case reads. The full end-to-end demo and localized browser paths were outside this smoke test.
+
